@@ -21,7 +21,7 @@ import ReasoningPanel from './ReasoningPanel';
 import EdgeCasePanel from './EdgeCasePanel';
 import FailedCasePanel from './FailedCasePanel';
 
-const API_BASE = "http://localhost:8001/api";
+const API_BASE = "http://localhost:8002/api";
 
 const MENU_ITEMS = [
   { id: 'overview', label: 'Overview', icon: LayoutGrid },
@@ -65,6 +65,30 @@ const FALLBACK_SOURCES = [
     description: '4-table retail relational demo with customers, products, orders, and order items.',
     backend: 'SQLite file (row store, small demo)',
     table_count: 4,
+    is_default: false,
+  },
+  {
+    name: 'healthcare_claims',
+    label: 'Healthcare Claims Demo',
+    description: '5-table healthcare claims flow: patient, provider, encounter, claim, and claim line.',
+    backend: 'SQLite file (row store, healthcare demo)',
+    table_count: 0,
+    is_default: false,
+  },
+  {
+    name: 'banking_ops',
+    label: 'Banking Operations Demo',
+    description: '5-table banking flow: customer, account, card, transaction, and fraud case.',
+    backend: 'SQLite file (row store, banking demo)',
+    table_count: 0,
+    is_default: false,
+  },
+  {
+    name: 'manufacturing_ops',
+    label: 'Manufacturing Operations Demo',
+    description: '5-table manufacturing flow: plant, supplier, part, work order, and work order event.',
+    backend: 'SQLite file (row store, manufacturing demo)',
+    table_count: 0,
     is_default: false,
   },
 ];
@@ -248,7 +272,7 @@ const Dashboard = () => {
       <aside className="w-full md:w-64 border-b md:border-b-0 md:border-r border-slate-200 bg-white/80 backdrop-blur">
         <div className="p-6">
           <p className="text-xs uppercase tracking-[0.3em] text-slate-400">Synthetic Data</p>
-          <h1 className="mt-2 text-xl font-semibold text-slate-900">Rule-Based Control Room</h1>
+              <h1 className="mt-2 text-xl font-semibold text-slate-900">Relational Bayesian Control Room</h1>
           <p className="mt-1 text-sm text-slate-500">Live orchestration console</p>
         </div>
 
@@ -279,7 +303,7 @@ const Dashboard = () => {
               <div>
                 <h2 className="text-2xl font-semibold text-slate-900">Pipeline Overview</h2>
                 <p className="text-sm text-slate-500">
-                  Monitor the live run, approve flagged columns, and launch deterministic rule-based generations.
+                Monitor the live run, review local semantic policies, and launch relational Bayesian generations.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3">
@@ -416,7 +440,7 @@ const Dashboard = () => {
                 </div>
                 <div className="mt-4 flex flex-wrap items-center gap-4">
                   <div className="rounded-full bg-emerald-50 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">
-                    Rule-based only
+                    Relational Bayesian
                   </div>
                   <button
                     onClick={startPipeline}

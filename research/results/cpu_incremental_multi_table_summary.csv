@@ -1,0 +1,4 @@
+method,table,rows_real,rows_synthetic,avg_column_shapes,fk_validity_rate,orphan_rows,cardinality_similarity,train_time_sec,gen_time_sec,peak_memory_mb
+Independent Resampling,MULTI-TABLE,65000,65000,0.9499,1.0,0,0.5514,0.36,1.04,39.87
+Sequential CART,MULTI-TABLE,65000,65000,0.9438,1.0,0,0.5554,29.66,6.55,76.85
+Relational Bayesian,MULTI-TABLE,65000,65000,0.9266,1.0,0,0.9217,0.23,0.84,51.55

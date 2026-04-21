@@ -1,51 +1,81 @@
-# GAN-Based Synthetic Test Data Generation System
+# Relational Bayesian Synthetic Test Data Generation
 
-A pipeline that ingests production SQL schemas, detects PII, learns schema semantics via LLM, and generates statistically faithful synthetic data using CTGAN/TVAE/rule-based methods — with validation, real production defect detection, and an interactive web dashboard.
+This repository is the Relational Bayesian variant of the synthetic data platform. It exposes a FastAPI backend plus a React dashboard that ingest real schemas, infer table relationships, build a NetworkX knowledge graph, and generate multi-table synthetic data using a local-first relational Bayesian pipeline.
 
-**Demo dataset:** 22-table telecom schema (~200k rows) served from three backends (SQLite OLTP, DuckDB warehouse, DuckDB parquet lake) to prove the pipeline is backend-agnostic.
+Core methodology reference:
+- [docs/RELATIONAL_BAYESIAN_SYSTEM.md](docs/RELATIONAL_BAYESIAN_SYSTEM.md)
 
----
+Presentation helpers:
+- [docs/relational_bayesian_flow.html](docs/relational_bayesian_flow.html)
+- [docs/bayesian_network_synthesis_flow.html](docs/bayesian_network_synthesis_flow.html)
+
+## What Changed In This Branch
+
+- The backend now launches `RelationalBayesianPipelineOrchestrator` from `api/main.py`.
+- The main generation path is local-first and relational-bayesian rather than the older LLM-led CTGAN/TVAE-first flow.
+- The core pipeline does not require a hosted LLM to run synthetic generation.
+- The UI phases have been renamed to reflect the relational-bayesian flow.
+- Additional demo datasets are configured alongside the telecom sources.
+
+## Verified Local Run Notes
+
+These paths were smoke-tested in this workspace:
+
+- `python -m uvicorn api.main:app --host 127.0.0.1 --port 8001`
+- `cd frontend && npm run build`
+- `POST /api/pipeline/start` with `{"source_name":"demo_showcase","fast_mode":true}` completed successfully
+
+Important runtime note:
+
+- Cold backend startup is slow on first import in this branch. Expect roughly 60-90 seconds before `uvicorn` is ready, especially on Windows, because of the heavy ML/NLP import stack.
 
 ## Prerequisites
 
-| Tool       | Version  | Check command        |
-|------------|----------|----------------------|
-| Python     | 3.10+    | `python --version`   |
-| pip        | 21+      | `pip --version`      |
-| Node.js    | 18+      | `node --version`     |
-| npm        | 8+       | `npm --version`      |
-| Git        | any      | `git --version`      |
+Minimum toolchain:
 
-**Optional:**
-- **Neo4j 5.x** — for knowledge graph storage. If not installed, the pipeline falls back to heuristic domain partitioning automatically.
-- **Ollama** — for local/on-prem LLM instead of Gemini API.
+- Python 3.10+
+- pip 21+
+- Node.js 18+
+- npm 8+
+- Git
 
----
+Recommended optional components:
+
+- Neo4j 5.x if you want external graph storage instead of the built-in NetworkX fallback
+- Ollama if you want local LLM-backed helper features outside the main pipeline
 
 ## Quick Start
 
-All commands below assume you are in the project root directory and using **Git Bash** (on Windows) or a Unix-compatible shell.
+All commands below assume you are in the repo root.
 
-### 1. Clone the repository
+### 1. Clone
 
 ```bash
 git clone <repo-url>
-cd GAN-SYNTHETIC-DATA-V4
+cd Test-Data-Generation-RB
 ```
 
-### 2. Create and activate a Python virtual environment
+### 2. Create a virtual environment
+
+Windows PowerShell:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+```
+
+Windows CMD:
+
+```bat
+python -m venv .venv
+.venv\Scripts\activate.bat
+```
+
+macOS / Linux:
 
 ```bash
-python -m venv venv
-
-# Windows (Git Bash):
-source venv/Scripts/activate
-
-# Windows (CMD):
-venv\Scripts\activate
-
-# macOS / Linux:
-source venv/bin/activate
+python -m venv .venv
+source .venv/bin/activate
 ```
 
 ### 3. Install Python dependencies
@@ -55,271 +85,218 @@ pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-This installs FastAPI, SQLAlchemy, SDV (CTGAN/TVAE), Presidio, LangChain, Google Generative AI, spaCy, and ~50 other packages. The full list is in `requirements.txt`.
-
-### 4. Download the spaCy NLP model
+### 4. Install the spaCy model used by Presidio
 
 ```bash
 python -m spacy download en_core_web_lg
 ```
 
-Required by Presidio for PII detection. This is ~560 MB. If bandwidth is a concern, you can use `en_core_web_sm` instead and update `config/config.yaml` under `presidio.spacy_model`.
+If bandwidth is tight, `en_core_web_sm` can work for local experimentation, but the config currently points at `en_core_web_lg` in `config/config.yaml`.
 
-### 5. Install DuckDB engine (if not pulled in automatically)
+### 5. Install DuckDB support if it was not pulled in automatically
 
 ```bash
 pip install duckdb duckdb_engine
 ```
 
-These are needed for the DuckDB warehouse and parquet lake data sources. They may already be installed as transitive dependencies, but install explicitly to be sure.
+### 6. Install frontend dependencies
 
-### 6. Generate seed databases
+```bash
+cd frontend
+npm install
+cd ..
+```
+
+## Seed Data And Demo Databases
+
+The repo is already set up around local demo databases and Parquet-backed sources. If you want to regenerate them from scratch:
 
 ```bash
 python datasets/generate_seed_data.py
-```
-
-This creates three telecom source databases:
-- `datasets/telecom_source.db` — SQLite OLTP (22 tables, ~200k rows)
-- `datasets/telecom_dw.duckdb` — DuckDB analytical warehouse
-- `datasets/telecom_lake.duckdb` — DuckDB views over Parquet files in `datasets/telecom_lake_parquet/`
-
-> **Note:** If these files already exist in the repo from a previous commit, this step regenerates them with fresh Faker data. You can skip it if you want to use the existing data.
-
-### 7. Inject production defects
-
-```bash
 python datasets/inject_production_defects.py
 ```
 
-Plants realistic bad-data rows (malformed emails, future DOBs, negative balances, dangling FKs, etc.) into all three source databases. The production defect detector in the pipeline will find and report these in the dashboard.
+Additional demo generators are also present:
 
-### 8. Configure the LLM provider
+- `datasets/generate_banking_ops_data.py`
+- `datasets/generate_healthcare_claims_data.py`
+- `datasets/generate_manufacturing_ops_data.py`
 
-Edit `config/config.yaml` under the `llm` section:
+## Running The Application
 
-**Option A — Google Gemini (default):**
+### Backend
 
-1. Obtain a Google Cloud service account JSON key with Gemini API access.
-2. Place the file at the path specified in `config.yaml` (default: `../service-account.json`, i.e., one directory above the project root).
-3. Verify the config:
-   ```yaml
-   llm:
-     provider: "gemini"
-     model: "gemini-2.5-flash"
-     service_account_path: "../service-account.json"
-   ```
-
-**Option B — Ollama (local, no API key needed):**
-
-1. Install [Ollama](https://ollama.com/) and pull a model:
-   ```bash
-   ollama pull gemma3:4b
-   ```
-2. Update `config/config.yaml`:
-   ```yaml
-   llm:
-     provider: "ollama"
-     model: "gemma3:4b"
-     ollama_base_url: "http://localhost:11434"
-   ```
-
-### 9. (Optional) Start Neo4j
-
-If you have Neo4j Desktop or Community Edition installed:
-```bash
-neo4j console
-# Default bolt://localhost:7687, user: neo4j, password: synthetic_data_poc
-```
-
-The credentials are configured in `config/config.yaml` under `neo4j`. If Neo4j is not running, the pipeline uses NetworkX + Louvain community detection as a fallback — no action needed.
-
-### 10. Start the backend
+Run the API on port `8001`:
 
 ```bash
 python -m uvicorn api.main:app --host 127.0.0.1 --port 8001
 ```
 
-- API: http://localhost:8001
-- Swagger docs: http://localhost:8001/docs
+Endpoints:
 
-> **Important:** The backend must run on port **8001**. The frontend is hardcoded to connect to `http://localhost:8001/api`.
+- API root: [http://127.0.0.1:8001](http://127.0.0.1:8001)
+- Swagger: [http://127.0.0.1:8001/docs](http://127.0.0.1:8001/docs)
 
-### 11. Start the frontend (new terminal)
+Notes:
+
+- Keep the backend on port `8001`; the frontend expects that base URL.
+- On cold start, wait for `Application startup complete.` before testing endpoints.
+
+### Frontend
+
+In a second terminal:
 
 ```bash
 cd frontend
-npm install
 npm run dev
 ```
 
-- Dashboard: http://localhost:5173
+Open:
 
-### 12. Run the pipeline
+- Dashboard: [http://localhost:5173](http://localhost:5173)
 
-1. Open http://localhost:5173 in your browser.
-2. Select a data source from the dropdown (default: "Telecom OLTP (SQLite)").
-3. Click **"Execute Pipeline"**.
-4. Watch the progress bar move through 5 phases:
-   - **Schema Ingestion** (2-18%) — discovers tables, columns, FKs, statistics
-   - **Intelligence & Semantic Reasoning** (25-65%) — PII detection, LLM classification, domain partitioning
-   - **Synthetic Data Generation** (65-82%) — CTGAN/TVAE/rule-based generation per table
-   - **Validation Gate** (82-95%) — KS test, JSD, FK integrity, PII leakage checks
-   - **Delivery Packaging** (95-100%) — Parquet/CSV export with manifest
-5. Review flagged columns in the **Human Review Queue** panel.
-6. View production defects in the **Edge Cases** panel.
+## Available Configured Data Sources
 
----
+Defined in `config/config.yaml`:
 
-## Project Structure
+- `telecom_sqlite` - 22-table SQLite OLTP telecom schema
+- `telecom_duckdb_dw` - 22-table DuckDB warehouse
+- `telecom_parquet_lake` - 22-table DuckDB-over-Parquet lake
+- `demo_showcase` - 4-table retail demo
+- `healthcare_claims` - 5-table healthcare demo
+- `banking_ops` - 5-table banking demo
+- `manufacturing_ops` - 5-table manufacturing demo
 
-```
-GAN-SYNTHETIC-DATA-V4/
-├── api/                        # FastAPI REST API (main.py)
-├── config/                     # config.yaml, domain overrides
-├── db/                         # SQLAlchemy ORM models + DB client
-├── models/                     # Pydantic request/response schemas
-├── datasets/                   # Seed data scripts + DDL + source DBs
-│   ├── ddl/                    #   SQL DDL for 22 tables (4 domain files)
-│   ├── query_logs/             #   Historical query logs for FK inference
-│   ├── telecom_lake_parquet/   #   Parquet files for DuckDB lake
-│   ├── generate_seed_data.py   #   Creates all 3 source databases
-│   └── inject_production_defects.py  # Plants realistic bad data
-├── ingestion/                  # Schema discovery (SQLAlchemy reflection, DuckDB introspection)
-├── graph/                      # Knowledge graph (NetworkX + optional Neo4j)
-├── intelligence/               # PII detection (Presidio), LLM classification, strategy planning
-├── synthesis/                  # CTGAN/TVAE/rule-based generation, validation, edge cases
-├── pipeline/                   # Master orchestrator (5-phase pipeline)
-├── delivery/                   # Output packaging (Parquet/CSV + manifest)
-├── llm/                        # LLM abstraction (Gemini / Ollama)
-├── frontend/                   # React 19 + Vite + Tailwind CSS dashboard
-├── scripts/                    # Utilities (pretrain_models.py)
-├── output/synthetic/           # Generated synthetic data (per run)
-├── models/trained/             # Cached CTGAN/TVAE model files
-├── logs/                       # Runtime logs
-├── requirements.txt            # Python dependencies
-├── config/config.yaml          # All configuration (LLM, DB, sources, thresholds)
-├── CHANGES.md                  # Latest fixes and change log
-├── SETUP_GUIDE.md              # Original setup walkthrough
-└── IMPLEMENTATION_CHANGES.md   # Recent feature enhancements
+The default source is `telecom_sqlite`.
+
+## Fastest Smoke Test
+
+If you just want to prove the branch runs end to end without opening the UI:
+
+1. Start the backend.
+2. In another terminal, launch the small demo run.
+
+PowerShell:
+
+```powershell
+$body = '{"source_name":"demo_showcase","fast_mode":true}'
+$start = Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8001/api/pipeline/start' -ContentType 'application/json' -Body $body
+$start
+Invoke-RestMethod -Uri ("http://127.0.0.1:8001/api/pipeline/status/" + $start.run_id)
 ```
 
----
+Typical successful result:
 
-## Configuration Reference
+- `status = completed`
+- `current_step = Completed`
+- `progress_pct = 100`
 
-All configuration lives in `config/config.yaml`. Key sections:
+## Running Through The UI
 
-| Section | What it controls |
-|---------|-----------------|
-| `llm` | Provider (gemini/ollama), model name, temperature, service account path |
-| `database` | Operational DB URL (default: SQLite at `./synthetic_data.db`) |
-| `neo4j` | Neo4j connection (optional) |
-| `data_sources` | List of source databases the pipeline can ingest |
-| `ingestion` | Sample row count, DDL directory path |
-| `presidio` | spaCy model, PII confidence threshold, enabled recognizers |
-| `generation` | CTGAN/TVAE epochs, row count thresholds for tier routing |
-| `validation` | KS test alpha, JSD threshold, re-identification risk threshold |
-| `delivery` | Output format (parquet/csv), output directory, compression |
-| `pipeline` | Human review mode (wait/skip), crash recovery, parallelism |
-| `abbreviations` | Seeded dictionary for expanding column name abbreviations |
+1. Start the backend on port `8001`.
+2. Start the frontend with `npm run dev`.
+3. Open the dashboard.
+4. Choose a data source.
+5. Click the pipeline execution action.
+6. Watch the relational-bayesian phases:
 
----
+   - Analyze Schema
+   - Profile Columns
+   - Build Relational Plan
+   - Generate Relational Bayesian Data
+   - Validate And Package
 
-## Output
+## Running Via Python
 
-After each pipeline run, results are written to:
-
-```
-output/synthetic/{run_id}/
-├── CUST_MSTR.parquet          # Synthetic data per table
-├── SUBSCR_ACCT.parquet
-├── ... (all tables)
-├── manifest.json              # Row counts, validation scores, strategies used
-└── production_defects.json    # Real defects found in source database
-```
-
----
-
-## Running the Pipeline via API (without the UI)
-
-```bash
-# Start the pipeline
-curl -X POST http://localhost:8001/api/pipeline/start
-
-# Check pipeline status
-curl http://localhost:8001/api/pipeline/status/{run_id}
-
-# View the human review queue
-curl http://localhost:8001/api/review/queue
-
-# Approve a review item
-curl -X POST http://localhost:8001/api/review/{id}/approve \
-  -H "Content-Type: application/json" \
-  -d '{"reviewer_notes": "Approved"}'
-```
-
-Or via Python:
+For direct local invocation:
 
 ```python
-from pipeline.orchestrator import PipelineOrchestrator
+from pipeline.orchestrator_relational_bayesian import RelationalBayesianPipelineOrchestrator
 
-o = PipelineOrchestrator()
-run_id = o.initialize_run(source_name="telecom_sqlite")
-o.execute_pipeline(run_id=run_id, source_name="telecom_sqlite")
+o = RelationalBayesianPipelineOrchestrator()
+run_id = o.initialize_run(source_name="demo_showcase")
+o.execute_pipeline(run_id=run_id, source_name="demo_showcase", fast_mode=True)
 ```
 
-Available source names: `telecom_sqlite`, `telecom_duckdb_dw`, `telecom_parquet_lake`, `demo_showcase`.
+## Architecture Summary
 
----
+High-level flow:
 
-## Verification
+1. Source schema and table stats are read with SQLAlchemy and pandas.
+2. Declared relationships are parsed from DDL using `sqlglot`.
+3. Additional legacy relationships are inferred from SQL query logs.
+4. The merged relationships are organized in an in-memory NetworkX knowledge graph.
+5. The relational controller decides dependency order, PK/FK behavior, and child-per-parent counts.
+6. A Bayesian-style single-table model is fit for each table.
+7. Synthetic tables are sampled, repaired, validated, and packaged.
 
-Quick smoke test (no UI needed):
+## Repository Layout
 
-```bash
-python -c "
-from sqlalchemy import create_engine
-from synthesis.production_defect_detector import ProductionDefectDetector
-
-for url, label in [
-    ('sqlite:///./datasets/telecom_source.db', 'sqlite'),
-    ('duckdb:///./datasets/telecom_dw.duckdb', 'duckdb_dw'),
-]:
-    reports = ProductionDefectDetector().detect(create_engine(url))
-    total = sum(len(r.defect_rows) for r in reports.values())
-    print(f'{label}: tables={len(reports)} defects={total}')
-"
+```text
+api/                 FastAPI backend and REST endpoints
+config/              YAML configuration and domain overrides
+datasets/            Seed data, demo generators, DDL, and query logs
+db/                  SQLAlchemy models and operational DB access
+delivery/            Output packaging and manifests
+docs/                Methodology and presentation docs
+frontend/            React + Vite dashboard
+graph/               NetworkX knowledge graph helpers
+ingestion/           Schema extraction, DDL parsing, query-log mining
+intelligence/        Local heuristics and optional helper intelligence flows
+models/              Pydantic schemas
+pipeline/            Orchestrators, including the relational-bayesian variant
+research/            Experimental synthesizers and benchmark assets
+services/            Higher-level backend services
+synthesis/           Masking, validation, edge cases, dedup, structural helpers
 ```
-
-Expected: each source reports ~7 tables / ~62 defects.
-
----
 
 ## Troubleshooting
 
-| Issue | Solution |
-|-------|----------|
-| `ModuleNotFoundError: No module named 'community'` | `pip install python-louvain` |
-| `ModuleNotFoundError: No module named 'duckdb_engine'` | `pip install duckdb duckdb_engine` |
-| spaCy model load fails | `python -m spacy download en_core_web_lg` |
-| Neo4j connection refused | Pipeline works without Neo4j (heuristic fallback) |
-| Gemini API auth fails | Check service account JSON path in `config/config.yaml` |
-| CTGAN training is slow | Reduce epochs in `config.yaml`: `ctgan_epochs: 50` |
-| SQLite locked errors | Ensure only one process accesses the DB at a time |
-| `UNIQUE constraint failed: table_metadata.table_name` | Delete `synthetic_data.db` and restart — schema constraints were updated |
-| DuckDB `pg_catalog.pg_collation` error | This is fixed in the codebase; ensure you have the latest code |
-| Frontend can't connect to backend | Backend must be running on port **8001** |
-| Wrong Python interpreter | Use `venv/Scripts/python.exe` (Windows) or `venv/bin/python` (Linux/Mac) |
+Common issues:
 
----
+- `ModuleNotFoundError: No module named 'community'`
+  Install `python-louvain`
+
+- `ModuleNotFoundError: No module named 'duckdb_engine'`
+  Install `duckdb duckdb_engine`
+
+- `spaCy` model load failure
+  Run `python -m spacy download en_core_web_lg`
+
+- Backend looks hung during startup
+  Wait longer on first import; cold start can take over a minute in this branch
+
+- Frontend cannot reach backend
+  Make sure the API is running on `127.0.0.1:8001`
+
+- Neo4j not running
+  The system still works with NetworkX fallback
+
+- TensorFlow / oneDNN warnings during startup
+  These warnings are noisy but not fatal for local development
 
 ## Tech Stack
 
-**Backend:** Python 3.10+, FastAPI, SQLAlchemy, Pandas, SDV (CTGAN/TVAE), Presidio, spaCy, LangChain, Google Generative AI / Ollama, NetworkX, SciPy
+Backend:
 
-**Frontend:** React 19, Vite, Tailwind CSS, Axios, React Force Graph 2D
+- FastAPI
+- SQLAlchemy
+- pandas
+- sqlglot
+- NetworkX
+- Presidio + spaCy
+- SciPy
+- SDV ecosystem dependencies retained in the repo
 
-**Databases:** SQLite (operational), DuckDB (warehouse/lake sources), Neo4j (optional graph)
+Frontend:
 
-**LLM Providers:** Google Gemini API or Ollama (local)
+- React 19
+- Vite
+- Axios
+- Tailwind CSS
+
+Data sources:
+
+- SQLite
+- DuckDB
+- Parquet via DuckDB

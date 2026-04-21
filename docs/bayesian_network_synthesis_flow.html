@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bayesian Network Synthesis Flow</title>
+  <style>
+    :root {
+      --bg: #f4efe7;
+      --paper: #fffdf9;
+      --ink: #1f2a33;
+      --muted: #5f6d75;
+      --accent: #0d9488;
+      --accent-soft: #d7f1ed;
+      --sand: #efe3cf;
+      --line: #d8c9b0;
+      --shadow: rgba(31, 42, 51, 0.08);
+      --overlay: rgba(20, 24, 28, 0.58);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Cambria, Georgia, "Times New Roman", serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top right, #d7f1ed 0%, transparent 24%),
+        radial-gradient(circle at bottom left, #fff3d9 0%, transparent 28%),
+        var(--bg);
+    }
+
+    .page {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 36px 22px 48px;
+    }
+
+    .hero {
+      background: rgba(255, 253, 249, 0.9);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      padding: 28px 28px 20px;
+      box-shadow: 0 18px 42px var(--shadow);
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: clamp(2.1rem, 4vw, 3.3rem);
+      line-height: 1.04;
+      letter-spacing: -0.03em;
+    }
+
+    .subtitle {
+      margin: 0;
+      max-width: 920px;
+      font-size: 1.05rem;
+      line-height: 1.6;
+      color: var(--muted);
+    }
+
+    .diagram {
+      margin-top: 24px;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      padding: 14px;
+      box-shadow: 0 18px 42px var(--shadow);
+      overflow-x: auto;
+    }
+
+    .methods {
+      margin-top: 22px;
+      background: rgba(255, 253, 249, 0.88);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      padding: 22px 20px 20px;
+      box-shadow: 0 18px 42px var(--shadow);
+    }
+
+    .methods-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      gap: 18px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .methods-title {
+      margin: 0;
+      font-size: 1.35rem;
+      color: var(--ink);
+    }
+
+    .methods-subtitle {
+      margin: 6px 0 0;
+      max-width: 760px;
+      color: var(--muted);
+      line-height: 1.55;
+      font-size: 0.98rem;
+    }
+
+    .method-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+
+    .method-card {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, #fffdf9 0%, #f9f5ec 100%);
+      border-radius: 18px;
+      padding: 16px 16px 14px;
+      text-align: left;
+      cursor: pointer;
+      transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
+      box-shadow: 0 10px 24px rgba(31, 42, 51, 0.05);
+      color: var(--ink);
+      font: inherit;
+    }
+
+    .method-card:hover,
+    .method-card:focus-visible {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+      box-shadow: 0 16px 28px rgba(13, 148, 136, 0.12);
+      outline: none;
+    }
+
+    .method-chip {
+      display: inline-block;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+
+    .method-name {
+      margin: 12px 0 8px;
+      font-size: 1.05rem;
+      line-height: 1.25;
+    }
+
+    .method-summary {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.94rem;
+      line-height: 1.5;
+    }
+
+    .caption-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin-top: 20px;
+    }
+
+    .caption {
+      background: rgba(255, 253, 249, 0.9);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px 18px;
+    }
+
+    .caption h2 {
+      margin: 0 0 8px;
+      font-size: 1rem;
+      color: var(--accent);
+    }
+
+    .caption p {
+      margin: 0;
+      font-size: 0.96rem;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+
+    code {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.94em;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 22px;
+      background: var(--overlay);
+      z-index: 1000;
+    }
+
+    .modal-backdrop.is-open {
+      display: flex;
+    }
+
+    .modal {
+      width: min(760px, 100%);
+      max-height: min(88vh, 920px);
+      overflow: auto;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      padding: 24px 24px 20px;
+      box-shadow: 0 28px 80px rgba(14, 18, 22, 0.24);
+    }
+
+    .modal-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: start;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+
+    .modal h3 {
+      margin: 0 0 6px;
+      font-size: 1.55rem;
+      line-height: 1.1;
+    }
+
+    .modal-lead {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.55;
+      font-size: 1rem;
+    }
+
+    .modal-close {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 999px;
+      width: 38px;
+      height: 38px;
+      cursor: pointer;
+      font-size: 1.1rem;
+      line-height: 1;
+      flex: 0 0 auto;
+    }
+
+    .modal-section {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid #eadfcf;
+    }
+
+    .modal-section h4 {
+      margin: 0 0 8px;
+      font-size: 1rem;
+      color: var(--accent);
+    }
+
+    .modal-section p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.6;
+      font-size: 0.97rem;
+    }
+
+    .flow-strip {
+      margin-top: 10px;
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: linear-gradient(90deg, #f3ecdf 0%, #eef8f6 100%);
+      border: 1px solid #e4d8c5;
+      font-size: 0.95rem;
+      line-height: 1.65;
+      color: var(--ink);
+    }
+
+    @media (max-width: 700px) {
+      .page {
+        padding: 22px 12px 32px;
+      }
+
+      .hero {
+        padding: 20px 18px 16px;
+      }
+
+      .modal {
+        padding: 18px 18px 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="hero">
+      <h1>Bayesian Network Synthesis After the Relational Controller</h1>
+      <p class="subtitle">
+        This is the part you can present as "what happens after the relational controller
+        has finished deciding parent-child order, foreign-key assignment logic, and row-count
+        behavior." At this stage, each table is learned as a Bayesian-style table model and
+        then sampled into a synthetic table.
+      </p>
+    </section>
+
+    <section class="diagram">
+      <pre class="mermaid">
+flowchart LR
+    A["Relational controller output<br/>- table chosen for synthesis<br/>- target row count<br/>- parent/child context already decided<br/>- FK behavior already planned"] --> B["Bayesian table model for one table"]
+
+    subgraph MODEL["What the Bayesian table model learns"]
+      direction TB
+      B --> C1["Low-cardinality numeric<br/>learn empirical value frequencies"]
+      B --> C2["Continuous numeric<br/>learn percentiles, min, max, std"]
+      B --> C3["Categorical / text<br/>learn observed value frequencies"]
+      B --> C4["Missingness<br/>learn null rate per column"]
+      B --> C5["Numeric relationships<br/>learn correlation matrix"]
+    end
+
+    C1 --> D["Sampling engine"]
+    C2 --> D
+    C3 --> D
+    C4 --> D
+    C5 --> E["Correlated numeric sampling<br/>multivariate normal -> CDF -> correlated uniforms"]
+    E --> D
+
+    D --> F1["Sample discrete numeric values"]
+    D --> F2["Map correlated numeric samples through stored percentiles"]
+    D --> F3["Sample categorical/text values from learned frequencies"]
+    D --> F4["Re-apply null pattern"]
+
+    F1 --> G["Assemble sampled columns"]
+    F2 --> G
+    F3 --> G
+    F4 --> G
+
+    G --> H["Synthetic table for this one table"]
+    H --> I["Sent back to pipeline for repair + validation"]
+
+    J["Important note<br/>Gaussian-copula-style behavior is embedded inside numeric sampling"] -.-> E
+    K["Important note<br/>Faker is not the main text generator here"] -.-> F3
+      </pre>
+    </section>
+
+    <section class="methods">
+      <div class="methods-header">
+        <div>
+          <h2 class="methods-title">Column Generation Method Cards</h2>
+          <p class="methods-subtitle">
+            Click any card below while presenting. Each modal explains how that kind of
+            column is generated and what method the Bayesian model uses internally.
+          </p>
+        </div>
+      </div>
+
+      <div class="method-grid">
+        <button class="method-card" type="button" data-modal="modal-low-card">
+          <span class="method-chip">Column Type</span>
+          <h3 class="method-name">Low-Cardinality Numeric</h3>
+          <p class="method-summary">
+            Numeric columns with a small number of repeated values are generated from
+            empirical value frequencies.
+          </p>
+        </button>
+
+        <button class="method-card" type="button" data-modal="modal-continuous">
+          <span class="method-chip">Column Type</span>
+          <h3 class="method-name">Continuous Numeric</h3>
+          <p class="method-summary">
+            Continuous measures are generated using learned percentiles plus correlated
+            sampling across numeric columns.
+          </p>
+        </button>
+
+        <button class="method-card" type="button" data-modal="modal-text">
+          <span class="method-chip">Column Type</span>
+          <h3 class="method-name">Categorical / Text</h3>
+          <p class="method-summary">
+            Text-like and categorical columns are sampled from observed frequencies in the
+            source table, not from Faker.
+          </p>
+        </button>
+
+        <button class="method-card" type="button" data-modal="modal-nulls">
+          <span class="method-chip">Support Logic</span>
+          <h3 class="method-name">Null Pattern Handling</h3>
+          <p class="method-summary">
+            Missingness is learned independently so the synthetic table preserves realistic
+            null rates per column.
+          </p>
+        </button>
+
+        <button class="method-card" type="button" data-modal="modal-correlation">
+          <span class="method-chip">Support Logic</span>
+          <h3 class="method-name">Numeric Correlation</h3>
+          <p class="method-summary">
+            Correlated numeric behavior is handled inside the Bayesian model using a
+            Gaussian-copula-style numeric sampling step.
+          </p>
+        </button>
+      </div>
+    </section>
+
+    <section class="caption-grid">
+      <article class="caption">
+        <h2>What the controller has already done</h2>
+        <p>
+          By the time this diagram starts, the relational controller has already figured out
+          dependency order, parent-child structure, and how the table should fit into the
+          wider relational system.
+        </p>
+      </article>
+
+      <article class="caption">
+        <h2>What the Bayesian model does</h2>
+        <p>
+          It learns how one table behaves statistically: distributions, null rates, and
+          numeric co-movement. Then it samples a new DataFrame that resembles the original
+          table without copying it row by row.
+        </p>
+      </article>
+
+      <article class="caption">
+        <h2>What to say in a presentation</h2>
+        <p>
+          "After the relational controller finishes planning the table's place in the schema,
+          a Bayesian table model learns the column distributions and numeric relationships for
+          that table, then samples a new synthetic table from that learned structure."
+        </p>
+      </article>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="modal-low-card" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-low-card-title">
+      <div class="modal-top">
+        <div>
+          <h3 id="modal-low-card-title">Low-Cardinality Numeric Columns</h3>
+          <p class="modal-lead">
+            These are numeric columns that behave more like categories because they only take
+            a small set of repeated values.
+          </p>
+        </div>
+        <button class="modal-close" type="button" aria-label="Close modal">&times;</button>
+      </div>
+      <div class="modal-section">
+        <h4>Method used</h4>
+        <p>
+          The model treats the column as <code>discrete_numeric</code> and learns empirical
+          value frequencies from the source table. During synthesis it samples directly from
+          those learned values using their observed probabilities.
+        </p>
+      </div>
+      <div class="modal-section">
+        <h4>How the flow works</h4>
+        <div class="flow-strip">
+          Real column values -> count unique repeated numeric values -> convert to probability
+          distribution -> sample from those probabilities -> synthetic column values
+        </div>
+      </div>
+      <div class="modal-section">
+        <h4>What to say</h4>
+        <p>
+          "If a numeric column only takes a small set of values, the model does not force a
+          continuous distribution. It simply learns how often each value appears and re-samples
+          from that empirical distribution."
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="modal-continuous" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-continuous-title">
+      <div class="modal-top">
+        <div>
+          <h3 id="modal-continuous-title">Continuous Numeric Columns</h3>
+          <p class="modal-lead">
+            These are measured values such as amounts, balances, durations, scores, or other
+            truly continuous fields.
+          </p>
+        </div>
+        <button class="modal-close" type="button" aria-label="Close modal">&times;</button>
+      </div>
+      <div class="modal-section">
+        <h4>Method used</h4>
+        <p>
+          The model stores percentiles, minimum, maximum, mean, and standard deviation. During
+          sampling it uses correlated numeric signals and maps them through the stored percentiles
+          to generate realistic continuous values.
+        </p>
+      </div>
+      <div class="modal-section">
+        <h4>How the flow works</h4>
+        <div class="flow-strip">
+          Real numeric column -> learn percentiles and range -> generate correlated uniform
+          samples -> map those samples through stored percentiles -> add small noise -> clip to
+          valid range -> synthetic numeric values
+        </div>
+      </div>
+      <div class="modal-section">
+        <h4>What to say</h4>
+        <p>
+          "For continuous columns, the system learns the shape of the real distribution and then
+          recreates it by sampling through learned percentiles rather than copying rows directly."
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="modal-text" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-text-title">
+      <div class="modal-top">
+        <div>
+          <h3 id="modal-text-title">Categorical and Text Columns</h3>
+          <p class="modal-lead">
+            These are labels, codes, statuses, and text-like columns that the model treats as
+            observed symbolic values.
+          </p>
+        </div>
+        <button class="modal-close" type="button" aria-label="Close modal">&times;</button>
+      </div>
+      <div class="modal-section">
+        <h4>Method used</h4>
+        <p>
+          The model learns observed value frequencies and samples from them directly. In this
+          synthesis path, Faker is not the main text generation method. Faker is mainly used
+          earlier for masking sensitive fields before modeling.
+        </p>
+      </div>
+      <div class="modal-section">
+        <h4>How the flow works</h4>
+        <div class="flow-strip">
+          Real text or categorical column -> count observed values -> build probability weights
+          -> sample from learned frequencies -> synthetic categorical or text values
+        </div>
+      </div>
+      <div class="modal-section">
+        <h4>What to say</h4>
+        <p>
+          "Text-like columns are generated by learning the observed value distribution in the
+          source table and sampling from that distribution, so the output preserves realistic
+          frequency patterns."
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="modal-nulls" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-nulls-title">
+      <div class="modal-top">
+        <div>
+          <h3 id="modal-nulls-title">Null Pattern Handling</h3>
+          <p class="modal-lead">
+            Missing values are learned as part of the table behavior so the synthetic data keeps
+            realistic sparsity patterns.
+          </p>
+        </div>
+        <button class="modal-close" type="button" aria-label="Close modal">&times;</button>
+      </div>
+      <div class="modal-section">
+        <h4>Method used</h4>
+        <p>
+          For each column, the model records the null rate. After values are sampled, a null mask
+          is re-applied according to the learned probability for that specific column.
+        </p>
+      </div>
+      <div class="modal-section">
+        <h4>How the flow works</h4>
+        <div class="flow-strip">
+          Real column -> measure null frequency -> sample synthetic values -> generate null mask
+          from learned rate -> overwrite matching rows with null -> final synthetic column
+        </div>
+      </div>
+      <div class="modal-section">
+        <h4>What to say</h4>
+        <p>
+          "The model does not just synthesize values. It also synthesizes missingness, so sparse
+          columns keep realistic null behavior instead of becoming unrealistically full."
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="modal-correlation" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-correlation-title">
+      <div class="modal-top">
+        <div>
+          <h3 id="modal-correlation-title">Numeric Correlation Handling</h3>
+          <p class="modal-lead">
+            This is the part that keeps numeric columns moving together instead of being sampled
+            independently.
+          </p>
+        </div>
+        <button class="modal-close" type="button" aria-label="Close modal">&times;</button>
+      </div>
+      <div class="modal-section">
+        <h4>Method used</h4>
+        <p>
+          The model learns a correlation matrix from the real numeric columns. It then generates
+          multivariate normal samples, converts them through the normal CDF into correlated uniform
+          samples, and uses those as the drivers for continuous numeric generation.
+        </p>
+      </div>
+      <div class="modal-section">
+        <h4>How the flow works</h4>
+        <div class="flow-strip">
+          Real numeric columns -> compute correlation matrix -> sample multivariate normal values
+          -> apply normal CDF -> get correlated uniforms -> feed continuous column generation
+        </div>
+      </div>
+      <div class="modal-section">
+        <h4>What to say</h4>
+        <p>
+          "This is where Gaussian-copula-style behavior appears. It is embedded inside the numeric
+          sampling logic so related measures still co-vary realistically in the synthetic table."
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "base",
+      themeVariables: {
+        background: "#fffdf9",
+        primaryColor: "#d7f1ed",
+        primaryTextColor: "#1f2a33",
+        primaryBorderColor: "#0d9488",
+        secondaryColor: "#efe3cf",
+        tertiaryColor: "#f7f2e8",
+        lineColor: "#65727a",
+        fontFamily: "Cambria, Georgia, serif"
+      },
+      flowchart: {
+        curve: "basis",
+        htmlLabels: true
+      }
+    });
+
+    const backdrops = Array.from(document.querySelectorAll(".modal-backdrop"));
+    const cardButtons = Array.from(document.querySelectorAll("[data-modal]"));
+    let activeModal = null;
+
+    function openModal(id) {
+      const backdrop = document.getElementById(id);
+      if (!backdrop) return;
+      backdrop.classList.add("is-open");
+      backdrop.setAttribute("aria-hidden", "false");
+      activeModal = backdrop;
+      document.body.style.overflow = "hidden";
+      const closeButton = backdrop.querySelector(".modal-close");
+      if (closeButton) {
+        closeButton.focus();
+      }
+    }
+
+    function closeModal(backdrop) {
+      if (!backdrop) return;
+      backdrop.classList.remove("is-open");
+      backdrop.setAttribute("aria-hidden", "true");
+      if (activeModal === backdrop) {
+        activeModal = null;
+        document.body.style.overflow = "";
+      }
+    }
+
+    cardButtons.forEach((button) => {
+      button.addEventListener("click", () => openModal(button.dataset.modal));
+    });
+
+    backdrops.forEach((backdrop) => {
+      backdrop.addEventListener("click", (event) => {
+        if (event.target === backdrop) {
+          closeModal(backdrop);
+        }
+      });
+
+      const closeButton = backdrop.querySelector(".modal-close");
+      if (closeButton) {
+        closeButton.addEventListener("click", () => closeModal(backdrop));
+      }
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && activeModal) {
+        closeModal(activeModal);
+      }
+    });
+  </script>
+</body>
+</html>

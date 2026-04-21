@@ -12,7 +12,7 @@ const API_HOST =
   typeof window !== 'undefined' && window.location?.hostname
     ? window.location.hostname
     : '127.0.0.1';
-const API_BASE = `http://${API_HOST}:8001/api`;
+const API_BASE = `http://${API_HOST}:8002/api`;
 
 const formatValue = (value) => {
   if (value == null) return 'null';
@@ -153,7 +153,49 @@ const FailedCasePanel = ({ sourceName, embedded = false, onSelectTable = null })
     }
   };
 
-  const tablesToRender = syntheticCase?.tables || traceData?.tables || [];
+  const renderTableCards = (tables, badgeLabel, badgeClass) => (
+    <div className="grid gap-4 xl:grid-cols-2">
+      {(tables || []).map((table) => (
+        <div key={`${badgeLabel}-${table.table_name}`} className="overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-sm">
+          <div className="border-b border-slate-200 px-5 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 className="font-mono text-base text-slate-900">{table.table_name}</h4>
+                <p className="text-xs text-slate-500">{table.row_count} row{table.row_count === 1 ? '' : 's'} in this scenario</p>
+              </div>
+              <span className={`rounded-full px-3 py-1 text-[11px] font-semibold ${badgeClass}`}>
+                {badgeLabel}
+              </span>
+            </div>
+          </div>
+          <div className="max-h-[26rem] overflow-auto">
+            <table className="w-full text-[11px]">
+              <thead className="sticky top-0 bg-slate-50 text-slate-600">
+                <tr>
+                  {Object.keys(table.rows?.[0] || {}).map((column) => (
+                    <th key={column} className="whitespace-nowrap border-b border-slate-200 px-3 py-2 text-left font-semibold">
+                      {column}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {(table.rows || []).map((row, rowIndex) => (
+                  <tr key={rowIndex} className="border-b border-slate-100">
+                    {Object.keys(table.rows?.[0] || {}).map((column) => (
+                      <td key={column} className="whitespace-nowrap px-3 py-2 font-mono text-slate-700">
+                        {formatValue(row[column])}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 
   const content = (
     <div className="space-y-6">
@@ -311,47 +353,29 @@ const FailedCasePanel = ({ sourceName, embedded = false, onSelectTable = null })
         </div>
       )}
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        {tablesToRender.map((table) => (
-          <div key={table.table_name} className="overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-sm">
-            <div className="border-b border-slate-200 px-5 py-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h4 className="font-mono text-base text-slate-900">{table.table_name}</h4>
-                  <p className="text-xs text-slate-500">{table.row_count} row{table.row_count === 1 ? '' : 's'} in this scenario</p>
-                </div>
-                <span className={`rounded-full px-3 py-1 text-[11px] font-semibold ${syntheticCase ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
-                  {syntheticCase ? 'Synthetic replica' : 'Source trace'}
-                </span>
-              </div>
-            </div>
-            <div className="max-h-[26rem] overflow-auto">
-              <table className="w-full text-[11px]">
-                <thead className="sticky top-0 bg-slate-50 text-slate-600">
-                  <tr>
-                    {Object.keys(table.rows?.[0] || {}).map((column) => (
-                      <th key={column} className="whitespace-nowrap border-b border-slate-200 px-3 py-2 text-left font-semibold">
-                        {column}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {(table.rows || []).map((row, rowIndex) => (
-                    <tr key={rowIndex} className="border-b border-slate-100">
-                      {Object.keys(table.rows?.[0] || {}).map((column) => (
-                        <td key={column} className="whitespace-nowrap px-3 py-2 font-mono text-slate-700">
-                          {formatValue(row[column])}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+      {traceData?.tables?.length > 0 && (
+        <div className="space-y-3">
+          <div>
+            <h3 className="text-lg font-semibold text-slate-900">Source trace</h3>
+            <p className="text-sm text-slate-500">
+              Actual rows pulled from the selected source scenario before any synthesis is applied.
+            </p>
           </div>
-        ))}
-      </div>
+          {renderTableCards(traceData.tables, 'Source trace', 'bg-slate-100 text-slate-600')}
+        </div>
+      )}
+
+      {syntheticCase?.tables?.length > 0 && (
+        <div className="space-y-3">
+          <div>
+            <h3 className="text-lg font-semibold text-slate-900">Synthetic replica</h3>
+            <p className="text-sm text-slate-500">
+              Synthetic variant of the traced scenario with remapped IDs, masked sensitive values, and shifted business values while preserving relational links.
+            </p>
+          </div>
+          {renderTableCards(syntheticCase.tables, 'Synthetic replica', 'bg-emerald-100 text-emerald-700')}
+        </div>
+      )}
     </div>
   );
 

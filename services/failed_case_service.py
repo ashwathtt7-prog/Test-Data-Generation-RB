@@ -1,4 +1,7 @@
+import hashlib
 import json
+import random
+import re
 import uuid
 from collections import defaultdict, deque
 
@@ -14,6 +17,8 @@ from synthesis.masking_engine import MaskingEngine
 def _json_safe(value):
     if value is None:
         return None
+    if isinstance(value, float) and pd.isna(value):
+        return None
     if isinstance(value, (str, int, float, bool)):
         return value
     if hasattr(value, "isoformat"):
@@ -23,10 +28,21 @@ def _json_safe(value):
             pass
     if hasattr(value, "item"):
         try:
-            return value.item()
+            item = value.item()
+            if isinstance(item, float) and pd.isna(item):
+                return None
+            return item
         except Exception:
             pass
     return str(value)
+
+
+def _deep_json_safe(value):
+    if isinstance(value, dict):
+        return {key: _deep_json_safe(val) for key, val in value.items()}
+    if isinstance(value, list):
+        return [_deep_json_safe(item) for item in value]
+    return _json_safe(value)
 
 
 def _is_internal_table(table_name: str) -> bool:
@@ -264,19 +280,31 @@ class FailedCaseScenarioService:
             "links": links,
         }
 
-    def _mask_dataframe_consistently(self, df: pd.DataFrame, policies: list) -> pd.DataFrame:
+    def _mask_dataframe_consistently(self, df: pd.DataFrame, policies: list, protected_columns: set[str] | None = None) -> pd.DataFrame:
         masking_engine = MaskingEngine(
             self.config.get("generation", {}).get("faker_locale", "en_US")
         )
         result = df.copy()
-        policy_map = {policy.column_name: policy for policy in policies if hasattr(policy, "column_name")}
+        protected_columns = protected_columns or set()
+        policy_map = {}
+        for policy in policies:
+            if hasattr(policy, "column_name"):
+                policy_map[policy.column_name] = policy
+            elif isinstance(policy, dict) and policy.get("column_name"):
+                policy_map[policy["column_name"]] = policy
 
         for column in list(result.columns):
+            if column in protected_columns:
+                continue
             policy = policy_map.get(column)
             if not policy:
                 continue
 
-            strategy = getattr(policy, "masking_strategy", "passthrough")
+            strategy = (
+                getattr(policy, "masking_strategy", "passthrough")
+                if hasattr(policy, "masking_strategy")
+                else policy.get("masking_strategy", "passthrough")
+            )
             if strategy == "passthrough":
                 continue
             if strategy == "suppress":
@@ -305,27 +333,260 @@ class FailedCaseScenarioService:
 
         return result
 
+    def _looks_identifier(self, column_name: str) -> bool:
+        upper = str(column_name).upper()
+        return (
+            upper.endswith("_ID")
+            or upper.endswith("_NO")
+            or upper.endswith("_NUM")
+            or upper.endswith("_NUMBER")
+            or upper.endswith("_REF")
+            or "ACCOUNT_NO" in upper
+            or "ORDER_NO" in upper
+            or "CLAIM_NO" in upper
+            or "CARD_LAST4" in upper
+        )
+
+    def _looks_sensitive(self, column_name: str) -> bool:
+        upper = str(column_name).upper()
+        sensitive_tokens = (
+            "NAME",
+            "EMAIL",
+            "PHONE",
+            "MSISDN",
+            "ADDR",
+            "CITY",
+            "ZIP",
+            "DOB",
+            "SSN",
+            "MRN",
+            "IP",
+        )
+        return any(token in upper for token in sensitive_tokens)
+
+    def _is_date_like(self, series: pd.Series, column_name: str) -> bool:
+        upper = str(column_name).upper()
+        if any(token in upper for token in ("DATE", "_DT", "_TS", "TIME", "CREATED_AT")):
+            return True
+        if pd.api.types.is_datetime64_any_dtype(series):
+            return True
+        non_null = series.dropna()
+        if non_null.empty:
+            return False
+        sample = non_null.iloc[0]
+        try:
+            parsed = pd.to_datetime(sample)
+            return parsed is not pd.NaT
+        except Exception:
+            return False
+
+    def _stable_int(self, text: str, digits: int = 12) -> int:
+        digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        return int(digest[:digits], 16)
+
+    def _format_preserve_string(self, value: str, salt: str) -> str:
+        chars = []
+        for idx, char in enumerate(str(value)):
+            seed = self._stable_int(f"{salt}|{idx}|{char}", digits=8)
+            if char.isdigit():
+                chars.append(str(seed % 10))
+            elif char.isalpha():
+                alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ" if char.isupper() else "abcdefghijklmnopqrstuvwxyz"
+                chars.append(alphabet[seed % len(alphabet)])
+            else:
+                chars.append(char)
+        result = "".join(chars)
+        if result == value:
+            # Nudge the final alphanumeric position so the synthetic value visibly differs.
+            for pos in range(len(chars) - 1, -1, -1):
+                char = chars[pos]
+                if char.isdigit():
+                    chars[pos] = str((int(char) + 7) % 10)
+                    break
+                if char.isalpha():
+                    alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ" if char.isupper() else "abcdefghijklmnopqrstuvwxyz"
+                    chars[pos] = alphabet[(alphabet.index(char) + 5) % len(alphabet)]
+                    break
+            result = "".join(chars)
+        return result
+
+    def _synthesize_identifier_value(self, column_name: str, original_value, salt: str):
+        if original_value is None:
+            return None
+        if isinstance(original_value, bool):
+            return original_value
+        if isinstance(original_value, (int, float)) and not isinstance(original_value, bool):
+            base = self._stable_int(f"{salt}|{original_value}", digits=10)
+            return int(base % 900000000) + 100000000
+        return self._format_preserve_string(str(original_value), salt)
+
+    def _build_relationship_groups(self, relationships: list, table_names: set[str]) -> dict[str, str]:
+        parent: dict[str, str] = {}
+
+        def find(node: str) -> str:
+            parent.setdefault(node, node)
+            if parent[node] != node:
+                parent[node] = find(parent[node])
+            return parent[node]
+
+        def union(left: str, right: str) -> None:
+            left_root = find(left)
+            right_root = find(right)
+            if left_root != right_root:
+                parent[right_root] = left_root
+
+        for rel in relationships:
+            source_table = rel.source_table.upper()
+            target_table = rel.target_table.upper()
+            if source_table not in table_names or target_table not in table_names:
+                continue
+            union(
+                f"{source_table}.{rel.source_column.upper()}",
+                f"{target_table}.{rel.target_column.upper()}",
+            )
+
+        return {node: find(node) for node in parent}
+
+    def _build_masking_policies(self, table_name: str, frame: pd.DataFrame, stored_policies: list, protected_columns: set[str]) -> list:
+        policy_map = {policy.column_name: policy for policy in stored_policies if hasattr(policy, "column_name")}
+        generated = []
+        for column in frame.columns:
+            if column in protected_columns:
+                continue
+            existing = policy_map.get(column)
+            if existing and getattr(existing, "masking_strategy", "passthrough") != "passthrough":
+                generated.append(existing)
+                continue
+            if self._looks_sensitive(column):
+                generated.append(
+                    {
+                        "column_name": column,
+                        "masking_strategy": "substitute_realistic",
+                        "pii_classification": "sensitive",
+                    }
+                )
+        return generated
+
+    def _perturb_scalar_value(self, column_name: str, value, scenario_offset_days: int):
+        if value is None:
+            return None
+
+        if isinstance(value, bool):
+            return value
+
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            upper = str(column_name).upper()
+            factor = 1.0 + ((self._stable_int(f"{column_name}|{value}", digits=6) % 31) - 15) / 100.0
+            shifted = float(value) * factor
+            if any(token in upper for token in ("RATE", "PCT", "PERCENT")):
+                shifted = max(0.0, min(100.0, shifted))
+            if isinstance(value, int):
+                candidate = int(round(shifted))
+                if candidate == value:
+                    candidate += 1
+                return candidate
+            candidate = round(shifted, 2)
+            if candidate == value:
+                candidate = round(candidate + 1.11, 2)
+            return candidate
+
+        try:
+            parsed = pd.to_datetime(value)
+            if parsed is not pd.NaT:
+                shifted = parsed + pd.Timedelta(days=scenario_offset_days)
+                if isinstance(value, str):
+                    return shifted.strftime("%Y-%m-%d %H:%M:%S") if ":" in value else shifted.strftime("%Y-%m-%d")
+                return shifted.to_pydatetime()
+        except Exception:
+            pass
+
+        return value
+
+    def _json_safe_rows(self, frame: pd.DataFrame) -> list[dict]:
+        rows = frame.to_dict(orient="records")
+        return [{key: _json_safe(val) for key, val in row.items()} for row in rows]
+
     def generate_synthetic_case(self, source_name: str, table_name: str, id_column: str, id_value: str) -> dict:
         trace = self.trace_case(source_name, table_name, id_column, id_value)
+        engine, _ = self._get_engine(trace["source_name"])
+        relationships = self._get_relationships(trace["source_name"])
+        table_names = {table_entry["table_name"].upper() for table_entry in trace["tables"]}
+        group_map = self._build_relationship_groups(relationships, table_names)
+
+        protected_value_maps: dict[str, dict] = defaultdict(dict)
+        scenario_offset_days = 7 + (self._stable_int(f"{trace['source_name']}|{table_name}|{id_value}", digits=4) % 45)
 
         synthetic_tables = []
         for table_entry in trace["tables"]:
             table_name_entry = table_entry["table_name"]
             rows = table_entry["rows"]
             frame = pd.DataFrame(rows)
+            if frame.empty:
+                synthetic_tables.append(
+                    {
+                        "table_name": table_name_entry,
+                        "row_count": 0,
+                        "columns": [],
+                        "rows": [],
+                    }
+                )
+                continue
             with self.db_client.session() as session:
                 policies = self.db_client.get_column_policies(
                     session,
                     table_name=table_name_entry,
                     source_name=trace["source_name"],
                 )
-            synthetic_frame = self._mask_dataframe_consistently(frame, policies)
+            synthetic_frame = frame.copy()
+
+            protected_columns: set[str] = set()
+            key_candidates = set(self._candidate_id_columns(engine, table_name_entry))
+
+            for column in frame.columns:
+                fq_column = f"{table_name_entry.upper()}.{column.upper()}"
+                group_key = group_map.get(fq_column)
+                if group_key or column in key_candidates or self._looks_identifier(column):
+                    protected_columns.add(column)
+                    mapping_key = group_key or fq_column
+                    value_map = protected_value_maps[mapping_key]
+                    synthetic_frame[column] = frame[column].map(
+                        lambda value, mk=mapping_key, vm=value_map, col=column: (
+                            vm.setdefault(
+                                value,
+                                self._synthesize_identifier_value(col, value, f"{mk}|{value}")
+                            )
+                            if pd.notna(value)
+                            else None
+                        )
+                    )
+
+            masking_policies = self._build_masking_policies(
+                table_name_entry,
+                synthetic_frame,
+                policies,
+                protected_columns,
+            )
+            synthetic_frame = self._mask_dataframe_consistently(
+                synthetic_frame,
+                masking_policies,
+                protected_columns=protected_columns,
+            )
+
+            for column in synthetic_frame.columns:
+                if column in protected_columns:
+                    continue
+                series = synthetic_frame[column]
+                if pd.api.types.is_numeric_dtype(frame[column]) or self._is_date_like(frame[column], column):
+                    synthetic_frame[column] = frame[column].map(
+                        lambda value, col=column: self._perturb_scalar_value(col, value, scenario_offset_days)
+                    )
+
             synthetic_tables.append(
                 {
                     "table_name": table_name_entry,
                     "row_count": len(synthetic_frame),
                     "columns": list(synthetic_frame.columns),
-                    "rows": synthetic_frame.to_dict(orient="records"),
+                    "rows": self._json_safe_rows(synthetic_frame),
                 }
             )
 
@@ -333,9 +594,9 @@ class FailedCaseScenarioService:
         payload = {
             "scenario_id": scenario_id,
             "source_name": trace["source_name"],
-            "root": trace["root"],
+            "root": _deep_json_safe(trace["root"]),
             "tables": synthetic_tables,
-            "links": trace["links"],
+            "links": _deep_json_safe(trace["links"]),
         }
 
         with self.db_client.session() as session:
@@ -348,8 +609,8 @@ class FailedCaseScenarioService:
                     "id_column": id_column,
                     "id_value": str(id_value),
                     "display_label": f'{trace["root"]["table_name"]}:{id_value}',
-                    "trace_payload": trace,
-                    "synthetic_payload": payload,
+                    "trace_payload": _deep_json_safe(trace),
+                    "synthetic_payload": _deep_json_safe(payload),
                 },
             )
 

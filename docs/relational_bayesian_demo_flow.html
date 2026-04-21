@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Relational Bayesian Demo Flow</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: #0b1020;
+      color: #e2e8f0;
+      line-height: 1.5;
+    }
+    .page {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 32px 24px 56px;
+    }
+    .hero {
+      padding: 28px 30px;
+      border: 1px solid #1e293b;
+      border-radius: 20px;
+      background:
+        radial-gradient(circle at top left, rgba(56, 189, 248, 0.14), transparent 30%),
+        radial-gradient(circle at top right, rgba(168, 85, 247, 0.16), transparent 30%),
+        linear-gradient(180deg, #111827 0%, #0f172a 100%);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+    }
+    h1 {
+      margin: 0;
+      font-size: 34px;
+      line-height: 1.1;
+      letter-spacing: -0.04em;
+    }
+    .subtitle {
+      margin-top: 12px;
+      max-width: 900px;
+      color: #94a3b8;
+      font-size: 16px;
+    }
+    .badges {
+      margin-top: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .badge {
+      padding: 8px 12px;
+      border: 1px solid #334155;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.08);
+      color: #cbd5e1;
+      font-size: 13px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 24px;
+      margin-top: 28px;
+      align-items: start;
+    }
+    .panel {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+    }
+    .panel h2 {
+      margin: 0 0 14px;
+      font-size: 20px;
+      letter-spacing: -0.02em;
+    }
+    .panel h3 {
+      margin: 18px 0 10px;
+      font-size: 16px;
+      color: #f8fafc;
+    }
+    .panel p, .panel li {
+      color: #cbd5e1;
+      font-size: 15px;
+    }
+    .panel ul, .panel ol {
+      margin: 0;
+      padding-left: 18px;
+    }
+    .panel li + li {
+      margin-top: 8px;
+    }
+    .mermaid {
+      background: linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%);
+      border-radius: 16px;
+      padding: 18px;
+      overflow: auto;
+    }
+    .code-block {
+      margin-top: 14px;
+      padding: 16px;
+      border-radius: 14px;
+      background: #020617;
+      border: 1px solid #1e293b;
+      overflow: auto;
+      font-size: 13px;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+    }
+    .talk-track {
+      margin-top: 12px;
+      padding: 14px 16px;
+      border-left: 4px solid #38bdf8;
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.08);
+      color: #dbeafe;
+    }
+    @media (max-width: 980px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <section class="hero">
+      <h1>Relational Bayesian Synthetic Data Pipeline</h1>
+      <p class="subtitle">
+        This is the methodology used in the separate demo app. It is fully local, CPU-friendly,
+        multi-table aware, and designed for enterprise synthetic data generation with FK integrity,
+        edge-case replay, validation, and delivery packaging.
+      </p>
+      <div class="badges">
+        <span class="badge">Fully Local</span>
+        <span class="badge">CPU-Friendly</span>
+        <span class="badge">Multi-Table Aware</span>
+        <span class="badge">Deterministic Repair</span>
+        <span class="badge">Edge-Case Replay</span>
+        <span class="badge">Validation Included</span>
+      </div>
+    </section>
+
+    <div class="grid">
+      <section class="panel">
+        <h2>Flow Diagram</h2>
+        <div class="mermaid">
+flowchart TD
+    A["1. Source Database Ingestion<br/>Read tables, columns, datatypes, row counts"] --> B["2. Relationship Extraction<br/>Schema inspection + DDL parser + query log miner"]
+    B --> C["3. Relational Controller<br/>Topological order, PK/FK plan, child-per-parent planning"]
+    C --> D["4. Local Semantic Profiling<br/>Heuristics assign masking, business importance, dedup mode, edge-case flags"]
+    D --> E["5. Relational Bayesian Generation<br/>Fit one Bayesian model per table and sample synthetic rows"]
+    E --> F["6. Deterministic Repair Layer<br/>FK stitching, allowed-value fixes, temporal fixes, uniqueness fixes"]
+    F --> G["7. Explicit Edge-Case Replay<br/>Replay important tail cases after baseline generation"]
+    G --> H["8. Deduplication<br/>Entity / reference / event aware cleanup"]
+    H --> I["9. Validation<br/>Statistical fidelity, privacy, lineage, business rules"]
+    I --> J["10. Delivery Packaging<br/>Synthetic tables + manifest + validation evidence"]
+        </div>
+
+        <h3>Mermaid Code</h3>
+        <div class="code-block">flowchart TD
+    A["1. Source Database Ingestion&lt;br/&gt;Read tables, columns, datatypes, row counts"] --&gt; B["2. Relationship Extraction&lt;br/&gt;Schema inspection + DDL parser + query log miner"]
+    B --&gt; C["3. Relational Controller&lt;br/&gt;Topological order, PK/FK plan, child-per-parent planning"]
+    C --&gt; D["4. Local Semantic Profiling&lt;br/&gt;Heuristics assign masking, business importance, dedup mode, edge-case flags"]
+    D --&gt; E["5. Relational Bayesian Generation&lt;br/&gt;Fit one Bayesian model per table and sample synthetic rows"]
+    E --&gt; F["6. Deterministic Repair Layer&lt;br/&gt;FK stitching, allowed-value fixes, temporal fixes, uniqueness fixes"]
+    F --&gt; G["7. Explicit Edge-Case Replay&lt;br/&gt;Replay important tail cases after baseline generation"]
+    G --&gt; H["8. Deduplication&lt;br/&gt;Entity / reference / event aware cleanup"]
+    H --&gt; I["9. Validation&lt;br/&gt;Statistical fidelity, privacy, lineage, business rules"]
+    I --&gt; J["10. Delivery Packaging&lt;br/&gt;Synthetic tables + manifest + validation evidence"]</div>
+      </section>
+
+      <aside class="panel">
+        <h2>Presenter Notes</h2>
+        <h3>What this pipeline is doing</h3>
+        <ol>
+          <li>It reads the enterprise schema and understands how tables connect.</li>
+          <li>A relational controller decides the correct generation order and FK structure.</li>
+          <li>A Relational Bayesian model generates realistic synthetic rows table by table.</li>
+          <li>A deterministic repair layer fixes structural and business-rule issues.</li>
+          <li>Edge cases are explicitly replayed so rare but important scenarios are not lost.</li>
+          <li>The result is validated and then packaged for delivery.</li>
+        </ol>
+
+        <h3>Why this method was chosen</h3>
+        <ul>
+          <li>It is fully local, so it fits stricter security constraints.</li>
+          <li>It is CPU-friendly, unlike heavier GAN/VAE pipelines.</li>
+          <li>It handles multi-table FK integrity explicitly.</li>
+          <li>It combines realism, control, and enterprise-safe validation.</li>
+        </ul>
+
+        <div class="talk-track">
+          We separate the problem into four parts: understand the schema, generate realistic rows, preserve relationships, and validate with edge-case replay. That makes the method practical for enterprise synthetic data generation.
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'neutral',
+      flowchart: {
+        curve: 'basis',
+        useMaxWidth: true,
+        htmlLabels: true
+      }
+    });
+  </script>
+</body>
+</html>

@@ -9,7 +9,7 @@ import {
   X,
 } from 'lucide-react';
 
-const API_BASE = "http://localhost:8001/api";
+const API_BASE = "http://localhost:8002/api";
 
 const STATUS_STYLES = {
   pending: {
@@ -125,10 +125,10 @@ const PhaseCard = ({ phase, index, isActive, isLast }) => {
           <div className="rounded-2xl border border-sky-100 bg-sky-50/80 p-4">
             <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-sky-700">
               <Bot size={14} />
-              LLM insight
+              Method insight
             </div>
             <p className="mt-2 text-sm leading-6 text-slate-700">
-              {phase.llm_insight || 'No LLM-specific reasoning surfaced for this phase yet; the rule engine will continue logging deterministic work as it happens.'}
+              {phase.llm_insight || 'No extra methodology insight surfaced for this phase yet; backend progress logs will continue streaming as work completes.'}
             </p>
           </div>
         </div>
@@ -173,7 +173,7 @@ const LogEntry = ({ entry }) => {
         <div className="mt-4 rounded-2xl border border-violet-100 bg-violet-50/80 p-4">
           <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-violet-700">
             <Sparkles size={14} />
-            LLM insight
+            Method insight
           </div>
           <p className="mt-2 text-sm leading-6 text-slate-700">{entry.llm_insight}</p>
         </div>
@@ -243,9 +243,9 @@ const GenerationLog = ({ onClose, runId = null, embedded = false }) => {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.28em] text-slate-400">Live generation</p>
-            <h2 className="mt-2 text-2xl font-semibold text-slate-900">Rule-Based Generation Progress</h2>
+            <h2 className="mt-2 text-2xl font-semibold text-slate-900">Relational Bayesian Generation Progress</h2>
             <p className="mt-2 max-w-3xl text-sm text-slate-500">
-              One live screen for deterministic synthesis, phase-by-phase progress, LLM reasoning, and raw execution logs.
+              One live screen for relational synthesis, phase-by-phase progress, methodology notes, and raw execution logs.
             </p>
           </div>
           {!embedded && (
@@ -293,10 +293,10 @@ const GenerationLog = ({ onClose, runId = null, embedded = false }) => {
             <div className="mt-4 rounded-2xl bg-white/8 p-4">
               <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-sky-200">
                 <Bot size={14} />
-                Latest LLM insight
+                Latest methodology insight
               </div>
               <p className="mt-2 text-sm leading-6 text-slate-100">
-                {currentPhase?.llm_insight || 'LLM-backed reasoning will appear here as the pipeline classifies fields and refines rule plans.'}
+                {currentPhase?.llm_insight || 'Methodology notes will appear here as the pipeline profiles columns, fits the relational controller, and validates outputs.'}
               </p>
             </div>
           </div>

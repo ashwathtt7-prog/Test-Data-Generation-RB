@@ -1,0 +1,13 @@
+method,table,rows_real,rows_synthetic,column_shapes,correlation_similarity,numeric_tail_recall
+Independent Resampling,CUST_MSTR,5000,5000,0.9127,0.9707,0.9868
+Independent Resampling,BLNG_ACCT,5000,5000,0.9521,0.9796,0.9939
+Independent Resampling,INVC,15000,15000,0.9401,0.8601,0.9939
+Independent Resampling,INVC_LN_ITEM,40000,40000,0.9948,0.8336,0.9955
+Sequential CART,CUST_MSTR,5000,5000,0.9058,0.9854,0.9765
+Sequential CART,BLNG_ACCT,5000,5000,0.9514,0.9842,0.9848
+Sequential CART,INVC,15000,15000,0.9237,0.9939,0.9809
+Sequential CART,INVC_LN_ITEM,40000,40000,0.9941,0.996,0.9965
+Relational Bayesian,CUST_MSTR,5000,5000,0.9125,0.9768,0.9935
+Relational Bayesian,BLNG_ACCT,5000,5000,0.9232,0.8942,0.9346
+Relational Bayesian,INVC,15000,15000,0.8907,0.9497,0.9271
+Relational Bayesian,INVC_LN_ITEM,40000,40000,0.9799,0.806,0.9598

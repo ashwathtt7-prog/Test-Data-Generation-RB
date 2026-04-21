@@ -69,6 +69,30 @@ data_sources:
     dialect: "sqlite"
     backend: "SQLite file (row store, small demo)"
 
+  - name: "healthcare_claims"
+    label: "Healthcare Claims Demo"
+    description: "5-table healthcare claims flow: patient, provider, encounter, claim, and claim line."
+    type: "sqlite"
+    connection_string: "sqlite:///./datasets/healthcare_claims.db"
+    dialect: "sqlite"
+    backend: "SQLite file (row store, healthcare demo)"
+
+  - name: "banking_ops"
+    label: "Banking Operations Demo"
+    description: "5-table banking flow: customer, account, card, transaction, and fraud case."
+    type: "sqlite"
+    connection_string: "sqlite:///./datasets/banking_ops.db"
+    dialect: "sqlite"
+    backend: "SQLite file (row store, banking demo)"
+
+  - name: "manufacturing_ops"
+    label: "Manufacturing Operations Demo"
+    description: "5-table manufacturing flow: plant, supplier, part, work order, and work order event."
+    type: "sqlite"
+    connection_string: "sqlite:///./datasets/manufacturing_ops.db"
+    dialect: "sqlite"
+    backend: "SQLite file (row store, manufacturing demo)"
+
 # === Schema Ingestion ===
 ingestion:
   sample_rows: 100                      # rows to sample for statistical profiling

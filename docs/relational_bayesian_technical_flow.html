@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Relational Bayesian Technical Flow</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: #0b1020;
+      color: #e2e8f0;
+    }
+    .page {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 32px 24px 56px;
+    }
+    .hero {
+      padding: 28px 30px;
+      border: 1px solid #1e293b;
+      border-radius: 20px;
+      background:
+        radial-gradient(circle at top left, rgba(59, 130, 246, 0.16), transparent 28%),
+        radial-gradient(circle at top right, rgba(16, 185, 129, 0.14), transparent 28%),
+        linear-gradient(180deg, #111827 0%, #0f172a 100%);
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.28);
+    }
+    h1 {
+      margin: 0;
+      font-size: 34px;
+      line-height: 1.08;
+      letter-spacing: -0.04em;
+    }
+    .subtitle {
+      margin-top: 12px;
+      max-width: 960px;
+      color: #94a3b8;
+      font-size: 16px;
+      line-height: 1.6;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 2.1fr 1fr;
+      gap: 24px;
+      margin-top: 26px;
+      align-items: start;
+    }
+    .panel {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
+    }
+    .panel h2 {
+      margin: 0 0 14px;
+      font-size: 20px;
+      letter-spacing: -0.02em;
+    }
+    .panel h3 {
+      margin: 18px 0 10px;
+      font-size: 16px;
+    }
+    .panel p, .panel li {
+      color: #cbd5e1;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+    .panel ul {
+      margin: 0;
+      padding-left: 18px;
+    }
+    .panel li + li {
+      margin-top: 8px;
+    }
+    .mermaid-wrap {
+      background: linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%);
+      border-radius: 16px;
+      padding: 18px;
+      overflow: auto;
+    }
+    .code-block {
+      margin-top: 14px;
+      padding: 16px;
+      border-radius: 14px;
+      background: #020617;
+      border: 1px solid #1e293b;
+      overflow: auto;
+      font-size: 13px;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+    }
+    .callout {
+      margin-top: 14px;
+      padding: 14px 16px;
+      border-left: 4px solid #38bdf8;
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.08);
+      color: #dbeafe;
+    }
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <section class="hero">
+      <h1>Relational Bayesian Technical Flow</h1>
+      <p class="subtitle">
+        This diagram shows the technical internals of the separate Relational Bayesian pipeline:
+        schema understanding, relational control, Bayesian row synthesis, deterministic repair,
+        explicit edge-case replay, validation, and delivery packaging.
+      </p>
+    </section>
+
+    <div class="layout">
+      <section class="panel">
+        <h2>Technical Flow Diagram</h2>
+        <div class="mermaid-wrap">
+          <div class="mermaid">
+flowchart TD
+    A["Source Enterprise Database<br/>Multi-table telecom schema"] --> B["Schema Ingestion<br/>Read tables, columns, datatypes, row counts"]
+    B --> C["Relationship Extraction<br/>Schema inspection + DDL parser + query log miner"]
+    C --> D["Knowledge Graph / Dependency Map<br/>Parent-child table relationships"]
+    D --> E["Relational Controller<br/>Topological generation order<br/>PK/FK planning<br/>Child-per-parent count modeling"]
+
+    B --> F["Local Semantic Profiling<br/>Column-name heuristics<br/>Null rates, min/max, top values"]
+    F --> G["Semantic Policies<br/>Masking strategy<br/>Business importance<br/>Dedup mode<br/>Edge-case flags"]
+
+    G --> H["Mask Sensitive Source Data<br/>Format-preserving or realistic substitution"]
+    H --> I["Prepare RB Input Frames<br/>Use masked/source-safe columns for modeling"]
+
+    E --> J["Relational Bayesian Generator"]
+    I --> J
+
+    subgraph RB["Relational Bayesian Internals"]
+        J1["Fit one Bayesian table model per table"]
+        J2["For each column learn:<br/>categorical probabilities<br/>numeric percentiles<br/>null rate"]
+        J3["For numeric columns learn correlation matrix"]
+        J4["Use Gaussian copula for correlated numeric sampling"]
+        J5["Sample root tables first"]
+        J6["Generate fresh synthetic primary keys"]
+        J7["Sample child tables next"]
+        J8["Assign foreign keys using learned child-per-parent distributions"]
+    end
+
+    J --> J1 --> J2 --> J3 --> J4 --> J5 --> J6 --> J7 --> J8
+
+    J8 --> K["Baseline Synthetic Tables"]
+
+    K --> L["Deterministic Repair Layer<br/>FK stitching<br/>Allowed-value fixes<br/>Temporal repairs<br/>Uniqueness fixes"]
+
+    G --> M["Edge-Case Engine"]
+    L --> M
+
+    subgraph EC["Explicit Edge-Case Replay / Injection"]
+        M1["Read edge-case flags from semantic policies"]
+        M2["Pick configured % of rows<br/>for example 5%"]
+        M3["Apply controlled mutations:<br/>null<br/>zero<br/>negative<br/>extreme<br/>future/past date<br/>duplicate<br/>special characters"]
+        M4["Mark rows with _edge_case = true"]
+    end
+
+    M --> M1 --> M2 --> M3 --> M4
+
+    M4 --> N["Deduplication<br/>Entity / Reference / Event aware cleanup"]
+
+    N --> O["Validation Layer"]
+
+    subgraph V["Validation Checks"]
+        O1["Statistical fidelity<br/>KS test<br/>JSD<br/>Chi-squared"]
+        O2["Privacy validation<br/>suppression checks<br/>overlap checks<br/>re-identification risk"]
+        O3["Lineage integrity<br/>FK verification<br/>temporal consistency"]
+        O4["Business-rule validation"]
+    end
+
+    O --> O1 --> O2 --> O3 --> O4
+
+    O4 --> P["Delivery Packaging<br/>Synthetic tables<br/>Manifest<br/>Validation evidence<br/>Defect report"]
+          </div>
+        </div>
+
+        <h3>Mermaid Code</h3>
+        <div class="code-block">flowchart TD
+    A["Source Enterprise Database&lt;br/&gt;Multi-table telecom schema"] --&gt; B["Schema Ingestion&lt;br/&gt;Read tables, columns, datatypes, row counts"]
+    B --&gt; C["Relationship Extraction&lt;br/&gt;Schema inspection + DDL parser + query log miner"]
+    C --&gt; D["Knowledge Graph / Dependency Map&lt;br/&gt;Parent-child table relationships"]
+    D --&gt; E["Relational Controller&lt;br/&gt;Topological generation order&lt;br/&gt;PK/FK planning&lt;br/&gt;Child-per-parent count modeling"]
+
+    B --&gt; F["Local Semantic Profiling&lt;br/&gt;Column-name heuristics&lt;br/&gt;Null rates, min/max, top values"]
+    F --&gt; G["Semantic Policies&lt;br/&gt;Masking strategy&lt;br/&gt;Business importance&lt;br/&gt;Dedup mode&lt;br/&gt;Edge-case flags"]
+
+    G --&gt; H["Mask Sensitive Source Data&lt;br/&gt;Format-preserving or realistic substitution"]
+    H --&gt; I["Prepare RB Input Frames&lt;br/&gt;Use masked/source-safe columns for modeling"]
+
+    E --&gt; J["Relational Bayesian Generator"]
+    I --&gt; J
+
+    subgraph RB["Relational Bayesian Internals"]
+        J1["Fit one Bayesian table model per table"]
+        J2["For each column learn:&lt;br/&gt;categorical probabilities&lt;br/&gt;numeric percentiles&lt;br/&gt;null rate"]
+        J3["For numeric columns learn correlation matrix"]
+        J4["Use Gaussian copula for correlated numeric sampling"]
+        J5["Sample root tables first"]
+        J6["Generate fresh synthetic primary keys"]
+        J7["Sample child tables next"]
+        J8["Assign foreign keys using learned child-per-parent distributions"]
+    end
+
+    J --&gt; J1 --&gt; J2 --&gt; J3 --&gt; J4 --&gt; J5 --&gt; J6 --&gt; J7 --&gt; J8
+
+    J8 --&gt; K["Baseline Synthetic Tables"]
+    K --&gt; L["Deterministic Repair Layer&lt;br/&gt;FK stitching&lt;br/&gt;Allowed-value fixes&lt;br/&gt;Temporal repairs&lt;br/&gt;Uniqueness fixes"]
+    G --&gt; M["Edge-Case Engine"]
+    L --&gt; M
+
+    subgraph EC["Explicit Edge-Case Replay / Injection"]
+        M1["Read edge-case flags from semantic policies"]
+        M2["Pick configured % of rows&lt;br/&gt;for example 5%"]
+        M3["Apply controlled mutations:&lt;br/&gt;null&lt;br/&gt;zero&lt;br/&gt;negative&lt;br/&gt;extreme&lt;br/&gt;future/past date&lt;br/&gt;duplicate&lt;br/&gt;special characters"]
+        M4["Mark rows with _edge_case = true"]
+    end
+
+    M --&gt; M1 --&gt; M2 --&gt; M3 --&gt; M4
+    M4 --&gt; N["Deduplication&lt;br/&gt;Entity / Reference / Event aware cleanup"]
+    N --&gt; O["Validation Layer"]
+
+    subgraph V["Validation Checks"]
+        O1["Statistical fidelity&lt;br/&gt;KS test&lt;br/&gt;JSD&lt;br/&gt;Chi-squared"]
+        O2["Privacy validation&lt;br/&gt;suppression checks&lt;br/&gt;overlap checks&lt;br/&gt;re-identification risk"]
+        O3["Lineage integrity&lt;br/&gt;FK verification&lt;br/&gt;temporal consistency"]
+        O4["Business-rule validation"]
+    end
+
+    O --&gt; O1 --&gt; O2 --&gt; O3 --&gt; O4
+    O4 --&gt; P["Delivery Packaging&lt;br/&gt;Synthetic tables&lt;br/&gt;Manifest&lt;br/&gt;Validation evidence&lt;br/&gt;Defect report"]</div>
+      </section>
+
+      <aside class="panel">
+        <h2>What To Say In The Demo</h2>
+        <ul>
+          <li>The relational controller is responsible for generation order and FK correctness.</li>
+          <li>The Bayesian model learns the shape of each table, not just random row copies.</li>
+          <li>Numeric realism comes from empirical percentiles plus Gaussian-copula correlation sampling.</li>
+          <li>Child tables are attached to valid generated parents using learned child-count behavior.</li>
+          <li>Edge cases are explicitly replayed after baseline generation so rare operational scenarios are not lost.</li>
+          <li>The output is then repaired, deduplicated, validated, and packaged.</li>
+        </ul>
+
+        <div class="callout">
+          The easiest way to frame it is: Bayesian generation gives row realism, the relational controller gives structural integrity, and the repair plus edge-case layers make it enterprise-safe.
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'neutral',
+      flowchart: {
+        curve: 'basis',
+        htmlLabels: true,
+        useMaxWidth: true
+      }
+    });
+  </script>
+</body>
+</html>

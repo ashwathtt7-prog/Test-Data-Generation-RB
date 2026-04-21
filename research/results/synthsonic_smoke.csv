@@ -1,0 +1,3 @@
+table,rows_real,rows_synth,dropped_cols,column_shapes,correlation_similarity,numeric_tail_recall,rare_category_recall,null_pattern_similarity,privacy_score,train_time_sec,gen_time_sec
+CUST_MSTR,5000,5000,CUST_FRST_NM|CUST_LST_NM|CUST_MID_NM,0.7453,0.9527,0.8014,0.0188,1.0,0.5022,9.18,2.91
+PYMT,12000,12000,,0.607,0.9891,0.9827,0.0509,0.927,1.0,9.8,1.14

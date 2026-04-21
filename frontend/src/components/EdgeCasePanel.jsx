@@ -16,7 +16,7 @@ const API_HOST =
   typeof window !== 'undefined' && window.location?.hostname
     ? window.location.hostname
     : '127.0.0.1';
-const API_BASE = `http://${API_HOST}:8001/api`;
+const API_BASE = `http://${API_HOST}:8002/api`;
 
 const SEVERITY_STYLES = {
   critical: 'bg-rose-100 text-rose-700 border-rose-200',
@@ -57,6 +57,9 @@ const EdgeCasePanel = ({
   const [ruleInsights, setRuleInsights] = useState({});
   const [ruleFeedback, setRuleFeedback] = useState({});
   const [ruleActionLoading, setRuleActionLoading] = useState({});
+  const [generatedPreview, setGeneratedPreview] = useState(null);
+  const [generatedLoading, setGeneratedLoading] = useState(false);
+  const [generatedError, setGeneratedError] = useState(null);
 
   useEffect(() => {
     setFocusTable(selectedTable);
@@ -111,6 +114,28 @@ const EdgeCasePanel = ({
     }
   }, [sourceName]);
 
+  const fetchGeneratedPreview = useCallback(async () => {
+    if (!runId) {
+      setGeneratedPreview(null);
+      setGeneratedError(null);
+      return;
+    }
+    setGeneratedLoading(true);
+    setGeneratedError(null);
+    try {
+      const res = await axios.get(`${API_BASE}/edge-cases/generated-preview`, {
+        params: { run_id: runId },
+      });
+      setGeneratedPreview(res.data || null);
+    } catch (err) {
+      console.error('Failed to load generated edge-case preview', err);
+      setGeneratedError(err?.response?.data?.detail || err.message || 'Unknown error');
+      setGeneratedPreview(null);
+    } finally {
+      setGeneratedLoading(false);
+    }
+  }, [runId]);
+
   useEffect(() => {
     fetchReport();
   }, [fetchReport]);
@@ -119,7 +144,12 @@ const EdgeCasePanel = ({
     fetchRules();
   }, [fetchRules]);
 
+  useEffect(() => {
+    fetchGeneratedPreview();
+  }, [fetchGeneratedPreview]);
+
   const tables = useMemo(() => report?.tables || [], [report]);
+  const generatedTables = useMemo(() => generatedPreview?.tables || [], [generatedPreview]);
 
   const activeTable = useMemo(() => {
     if (!tables.length) return null;
@@ -131,6 +161,17 @@ const EdgeCasePanel = ({
     }
     return tables[0];
   }, [tables, focusTable]);
+
+  const activeGeneratedTable = useMemo(() => {
+    if (!generatedTables.length) return null;
+    if (focusTable) {
+      const match = generatedTables.find(
+        (t) => (t.table_name || '').toUpperCase() === focusTable.toUpperCase()
+      );
+      if (match) return match;
+    }
+    return generatedTables[0];
+  }, [generatedTables, focusTable]);
 
   const updateDraft = (ruleKey, patch) => {
     setRuleDrafts((current) => ({
@@ -314,6 +355,9 @@ const EdgeCasePanel = ({
         </span>
         <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs text-slate-600">
           {tables.length} table{tables.length === 1 ? '' : 's'} affected
+        </span>
+        <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+          {generatedPreview?.total_edge_cases ?? 0} generated edge cases replayed
         </span>
         {report?.run_id && (
           <span className="rounded-full border border-slate-200 bg-white px-3 py-1 font-mono text-xs text-slate-500">
@@ -507,6 +551,101 @@ const EdgeCasePanel = ({
             );
           })}
         </div>
+      </div>
+
+      <div className="border-b border-slate-200 bg-emerald-50/30 px-6 py-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900">Generated edge-case replay</h3>
+            <p className="mt-1 max-w-3xl text-xs text-slate-500">
+              These are synthetic rows from the selected run that were explicitly marked as replayed edge cases after
+              Relational Bayesian generation. This is the generated-side counterpart to the source production-defect report.
+            </p>
+          </div>
+          <button
+            onClick={fetchGeneratedPreview}
+            className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600 hover:border-slate-300"
+          >
+            <RefreshCw size={12} className={generatedLoading ? 'animate-spin' : ''} />
+            Refresh generated replay
+          </button>
+        </div>
+
+        {generatedError ? (
+          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+            Failed to load generated edge-case preview: {generatedError}
+          </div>
+        ) : generatedLoading && !generatedTables.length ? (
+          <div className="mt-4 text-xs text-slate-500">Loading generated edge-case preview…</div>
+        ) : generatedTables.length === 0 ? (
+          <div className="mt-4 rounded-xl border border-dashed border-slate-200 bg-white px-4 py-3 text-xs text-slate-500">
+            {generatedPreview?.message || 'No generated edge-case replay rows are available for this run yet.'}
+          </div>
+        ) : (
+          <div className="mt-4 space-y-4">
+            <div className="flex flex-wrap gap-2">
+              {generatedTables.map((table) => (
+                <button
+                  key={table.table_name}
+                  onClick={() => handleSelectTable(table.table_name)}
+                  className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
+                    activeGeneratedTable?.table_name === table.table_name
+                      ? 'border-emerald-300 bg-white text-emerald-700'
+                      : 'border-transparent bg-white/70 text-slate-600 hover:border-slate-200'
+                  }`}
+                >
+                  <span className="font-mono">{table.table_name}</span>
+                  <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                    {table.edge_case_count}
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            {activeGeneratedTable && (
+              <div className="overflow-hidden rounded-2xl border border-emerald-200 bg-white">
+                <div className="border-b border-emerald-100 px-4 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="font-mono text-sm text-slate-900">{activeGeneratedTable.table_name}</h4>
+                      <p className="text-xs text-slate-500">
+                        {activeGeneratedTable.edge_case_count} generated edge-case row
+                        {activeGeneratedTable.edge_case_count === 1 ? '' : 's'} in this table
+                      </p>
+                    </div>
+                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
+                      Synthetic replay
+                    </span>
+                  </div>
+                </div>
+                <div className="max-h-72 overflow-auto">
+                  <table className="w-full text-[11px]">
+                    <thead className="sticky top-0 bg-emerald-50 text-emerald-900">
+                      <tr>
+                        {Object.keys(activeGeneratedTable.rows?.[0] || {}).map((col) => (
+                          <th key={col} className="whitespace-nowrap border-b border-emerald-100 px-3 py-2 text-left font-semibold">
+                            {col}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(activeGeneratedTable.rows || []).map((row, idx) => (
+                        <tr key={idx} className="border-b border-emerald-50">
+                          {Object.keys(activeGeneratedTable.rows?.[0] || {}).map((col) => (
+                            <td key={col} className="whitespace-nowrap px-3 py-2 font-mono text-slate-700">
+                              {formatValue(row[col])}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="flex flex-1 overflow-hidden">

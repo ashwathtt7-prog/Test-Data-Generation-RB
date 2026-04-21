@@ -25,7 +25,7 @@ from db.client import DatabaseClient
 import db.schema as db_models
 from llm.model_client import get_model_client
 from models import schemas
-from pipeline.orchestrator import PipelineOrchestrator
+from pipeline.orchestrator_relational_bayesian import RelationalBayesianPipelineOrchestrator
 from services.failed_case_service import FailedCaseScenarioService
 from synthesis.production_defect_detector import ProductionDefectDetector, reports_to_api_payload
 
@@ -43,7 +43,7 @@ app.add_middleware(
 
 # Global clients
 db_client = DatabaseClient()
-orchestrator = PipelineOrchestrator()
+orchestrator = RelationalBayesianPipelineOrchestrator()
 failed_case_service = FailedCaseScenarioService(db_client)
 
 GENERATION_PHASES = [
@@ -57,28 +57,29 @@ GENERATION_PHASES = [
     },
     {
         "id": "policy_reasoning",
-        "label": "Reason About Columns",
-        "description": "Detect sensitive fields, collect LLM reasoning, and pause for human review if needed.",
+        "label": "Profile Columns",
+        "description": "Classify columns with local semantic heuristics and derive masking and dedup policies.",
         "start": 20.0,
         "end": 55.0,
-        "steps": {"policy_cache_hit", "pii_detection", "llm_reasoning", "human_review_gate"},
+        "steps": {"policy_cache_hit", "semantic_policy"},
     },
     {
         "id": "rule_planning",
-        "label": "Build Rule Plan",
-        "description": "Profile tables and prepare deterministic rule-based generation instructions.",
+        "label": "Build Relational Plan",
+        "description": "Profile tables and prepare the relational Bayesian controller and repair plan.",
         "start": 55.0,
         "end": 70.0,
-        "steps": {"generation_strategy", "strategy_cache_hit", "table_profile"},
+        "steps": {"relational_strategy", "strategy_cache_hit", "table_profile"},
     },
     {
         "id": "rule_generation",
-        "label": "Generate Rule-Based Data",
-        "description": "Synthesize rows, repair constraints, inject edge cases, and deduplicate in real time.",
+        "label": "Generate Relational Bayesian Data",
+        "description": "Fit local Bayesian table models, synthesize rows, repair constraints, and replay edge cases.",
         "start": 70.0,
         "end": 90.0,
         "steps": {
-            "rule_generation",
+            "relational_bayesian_fit",
+            "relational_generation",
             "constraint_repairs",
             "edge_case_injection",
             "deduplication",
@@ -89,10 +90,10 @@ GENERATION_PHASES = [
     {
         "id": "validation_delivery",
         "label": "Validate And Package",
-        "description": "Run validation checks, optional diagnosis, and package delivery artifacts.",
+        "description": "Run validation checks, production defect scans, and package delivery artifacts.",
         "start": 90.0,
         "end": 100.0,
-        "steps": {"validation", "validation_retry_skipped", "validation_diagnosis", "delivery"},
+        "steps": {"validation", "production_defect_detection", "delivery"},
     },
 ]
 
@@ -108,21 +109,19 @@ STEP_TITLES = {
     "knowledge_graph_build": "Knowledge graph build",
     "domain_partitioning": "Domain partitioning",
     "policy_cache_hit": "Policy cache hit",
-    "pii_detection": "PII detection",
-    "llm_reasoning": "LLM reasoning",
-    "human_review_gate": "Human review gate",
-    "generation_strategy": "Rule plan creation",
+    "semantic_policy": "Semantic policying",
+    "relational_strategy": "Relational plan creation",
     "strategy_cache_hit": "Rule plan cache hit",
     "table_profile": "Table profiling",
-    "rule_generation": "Rule-based generation",
+    "relational_bayesian_fit": "Relational Bayesian fit",
+    "relational_generation": "Relational Bayesian generation",
     "constraint_repairs": "Constraint repairs",
     "edge_case_injection": "Edge case injection",
     "deduplication": "Deduplication",
     "generation_complete": "Generation complete",
     "generation_failed": "Generation failed",
     "validation": "Validation",
-    "validation_retry_skipped": "Validation retry skipped",
-    "validation_diagnosis": "Validation diagnosis",
+    "production_defect_detection": "Production defect scan",
     "delivery": "Delivery packaging",
 }
 
@@ -1145,6 +1144,67 @@ def _find_run_defect_file(run_id: str | None) -> tuple[Path | None, str | None]:
     return None, None
 
 
+def _find_run_edge_case_preview_file(run_id: str | None) -> tuple[Path | None, str | None]:
+    """Locate the edge_case_preview.json file for a given run (or newest)."""
+    output_root = _get_output_root()
+    if not output_root.exists():
+        return None, None
+
+    if run_id:
+        candidate = output_root / run_id / "edge_case_preview.json"
+        if candidate.exists():
+            return candidate, run_id
+        return None, None
+
+    run_dirs = sorted(
+        [d for d in output_root.iterdir() if d.is_dir()],
+        key=lambda d: d.stat().st_mtime,
+        reverse=True,
+    )
+    for run_dir in run_dirs:
+        candidate = run_dir / "edge_case_preview.json"
+        if candidate.exists():
+            return candidate, run_dir.name
+    return None, None
+
+
+def _build_live_generated_edge_case_payload(run_id: str | None = None) -> dict | None:
+    if not getattr(orchestrator, "generated_data", None):
+        return None
+    if run_id and getattr(orchestrator, "run_id", None) != run_id:
+        return None
+
+    tables = []
+    total_edge_cases = 0
+    edge_case_counts = {}
+    for table_name, df in orchestrator.generated_data.items():
+        if "_edge_case" not in df.columns:
+            continue
+        edge_df = df[df["_edge_case"] == True].copy()
+        edge_case_counts[table_name] = int(len(edge_df))
+        total_edge_cases += int(len(edge_df))
+        if edge_df.empty:
+            continue
+        preview_df = edge_df.head(15).copy()
+        tables.append(
+            {
+                "table_name": table_name,
+                "edge_case_count": int(len(edge_df)),
+                "preview_row_count": int(len(preview_df)),
+                "rows": _json_safe(preview_df.to_dict(orient="records")),
+            }
+        )
+
+    return {
+        "run_id": getattr(orchestrator, "run_id", run_id),
+        "source_name": getattr(orchestrator, "source_name", None),
+        "total_edge_cases": total_edge_cases,
+        "tables": tables,
+        "edge_case_counts": edge_case_counts,
+        "message": None if total_edge_cases else "No generated edge cases were marked in the current in-memory run.",
+    }
+
+
 def _get_rule_override_map(source_name: str | None) -> dict[str, dict]:
     if not source_name:
         return {}
@@ -1270,6 +1330,31 @@ def get_production_defects(
             t.get("defect_count", 0) for t in payload["tables"]
         )
     return payload
+
+
+@app.get("/api/edge-cases/generated-preview")
+def get_generated_edge_case_preview(run_id: str | None = None):
+    """Return generated synthetic rows that were explicitly marked as edge cases."""
+    live_payload = _build_live_generated_edge_case_payload(run_id=run_id)
+    if live_payload is not None:
+        return live_payload
+
+    preview_file, resolved_run_id = _find_run_edge_case_preview_file(run_id)
+    if preview_file is None:
+        return {
+            "run_id": run_id,
+            "total_edge_cases": 0,
+            "tables": [],
+            "message": "No generated edge-case preview is available yet. Run the pipeline to completion first.",
+        }
+
+    try:
+        payload = json.loads(preview_file.read_text())
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Corrupt edge-case preview: {exc}")
+
+    payload["run_id"] = resolved_run_id
+    return _json_safe(payload)
 
 
 @app.get("/api/edge-cases/rules")

@@ -1,0 +1,4 @@
+method,column_shapes,correlation_similarity,numeric_tail_recall,rare_category_recall,null_pattern_similarity,privacy_score,train_time_sec,gen_time_sec,peak_memory_mb,overall_quality
+Independent Resampling,0.8988,0.8544,0.9064,0.8222,0.9987,0.5882,0.29,0.52,26.44,0.8334
+Relational Bayesian,0.8772,0.9672,0.9642,0.8266,0.9992,0.7142,0.65,1.27,47.08,0.8806
+Sequential CART,0.8708,0.8911,0.8773,0.801,0.9973,0.4661,793.79,16.56,72.48,0.805

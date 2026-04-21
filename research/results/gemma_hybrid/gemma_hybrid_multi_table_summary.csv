@@ -1,0 +1,2 @@
+method,table,rows_real,rows_synthetic,avg_column_shapes,fk_validity_rate,orphan_rows,cardinality_similarity,train_time_sec,gen_time_sec,peak_memory_mb,gemma_calls,cache_hits,heuristic_hits
+Gemma Hybrid,MULTI-TABLE,65000,65000,0.926,1.0,0,0.9211,460.36,2.96,40.97,8,0,55

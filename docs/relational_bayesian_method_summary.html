@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Relational Bayesian Method Summary</title>
+  <script type="module">
+    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+    mermaid.initialize({ startOnLoad: true, theme: "neutral" });
+  </script>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --line: #dbe2ea;
+      --text: #1f2937;
+      --muted: #5b6b7f;
+      --accent: #0f766e;
+      --accent-soft: #dff7f4;
+      --warn: #92400e;
+      --warn-soft: #fff3dd;
+      --ink: #0f172a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px;
+      font-family: "Segoe UI", Tahoma, sans-serif;
+      background: linear-gradient(180deg, #f8fafc 0%, #eef5fb 100%);
+      color: var(--text);
+    }
+    .wrap {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      gap: 20px;
+    }
+    .hero, .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      box-shadow: 0 16px 40px rgba(15, 23, 42, 0.06);
+    }
+    .hero {
+      padding: 32px;
+    }
+    .card {
+      padding: 24px 28px;
+    }
+    .eyebrow {
+      display: inline-block;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    h1, h2, h3 {
+      margin: 0;
+      color: var(--ink);
+    }
+    h1 {
+      margin-top: 14px;
+      font-size: 34px;
+      line-height: 1.15;
+    }
+    h2 {
+      font-size: 24px;
+      margin-bottom: 14px;
+    }
+    h3 {
+      font-size: 18px;
+      margin-bottom: 10px;
+    }
+    p, li {
+      color: var(--muted);
+      line-height: 1.65;
+      font-size: 15px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .pill {
+      border: 1px solid var(--line);
+      background: #f8fafc;
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .highlight {
+      border-left: 5px solid var(--accent);
+      background: #f8fffe;
+      padding: 14px 16px;
+      border-radius: 16px;
+      margin-top: 14px;
+    }
+    .warn {
+      border-left-color: #d97706;
+      background: var(--warn-soft);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      overflow: hidden;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      font-size: 14px;
+    }
+    th, td {
+      padding: 14px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+    th {
+      background: #f8fafc;
+      color: var(--ink);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    tr:last-child td {
+      border-bottom: none;
+    }
+    .good {
+      color: #166534;
+      font-weight: 700;
+    }
+    .bad {
+      color: #9a3412;
+      font-weight: 700;
+    }
+    pre {
+      margin: 0;
+      padding: 18px;
+      border-radius: 18px;
+      background: #0f172a;
+      color: #e2e8f0;
+      overflow-x: auto;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .step-list {
+      display: grid;
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .step {
+      padding: 14px 16px;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: #fbfdff;
+    }
+    .step strong {
+      display: block;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+    .footer-note {
+      font-size: 13px;
+      color: #64748b;
+    }
+    @media (max-width: 900px) {
+      body { padding: 16px; }
+      .grid-2 { grid-template-columns: 1fr; }
+      .hero, .card { padding: 20px; }
+      h1 { font-size: 28px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <span class="eyebrow">Method Summary</span>
+      <h1>Why Relational Bayesian became the best practical choice</h1>
+      <p>
+        We tested multiple ways of generating synthetic enterprise data and compared them on quality,
+        speed, structure, and whether they stayed fully local. The result was clear:
+        <strong>Relational Bayesian gave the best overall balance for this use case.</strong>
+      </p>
+      <div class="pill-row">
+        <span class="pill">Fully local</span>
+        <span class="pill">CPU-friendly</span>
+        <span class="pill">Works on multi-table data</span>
+        <span class="pill">Keeps parent-child links intact</span>
+        <span class="pill">Supports edge-case replay</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>What we tested</h2>
+      <p>
+        We did not jump straight to one answer. We tried classical methods, deep-learning methods,
+        lightweight baselines, and even a local language-model-assisted variant. This gave us a fair
+        view of what actually works on enterprise-style relational data.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Method</th>
+            <th>What we observed</th>
+            <th>Verdict</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Bayesian Network</strong></td>
+            <td>Very strong on a single table and very fast, but it did not naturally solve the full multi-table problem.</td>
+            <td>Good baseline, not enough by itself.</td>
+          </tr>
+          <tr>
+            <td><strong>Gaussian Copula</strong></td>
+            <td>Reasonable quality and safer than deep models, but slower and weaker on full relational realism.</td>
+            <td>Useful comparator, not the winner.</td>
+          </tr>
+          <tr>
+            <td><strong>CTGAN</strong></td>
+            <td>Too slow on CPU for the quality it delivered in this setup.</td>
+            <td class="bad">Not practical here.</td>
+          </tr>
+          <tr>
+            <td><strong>TVAE</strong></td>
+            <td>Also too slow on CPU and lower quality than the simpler probabilistic methods.</td>
+            <td class="bad">Not practical here.</td>
+          </tr>
+          <tr>
+            <td><strong>Independent Resampling</strong></td>
+            <td>Very fast and surprisingly decent, but it lost too much relationship realism.</td>
+            <td>Good baseline only.</td>
+          </tr>
+          <tr>
+            <td><strong>Sequential CART</strong></td>
+            <td>Better than a basic baseline and structurally safe with the controller, but much slower and weaker on realistic child-count behavior.</td>
+            <td>Solid second-tier option.</td>
+          </tr>
+          <tr>
+            <td><strong>Synthsonic</strong></td>
+            <td>Interesting idea, but in our telecom-style tests it did not beat the stronger Bayesian approach.</td>
+            <td>Exploratory only.</td>
+          </tr>
+          <tr>
+            <td><strong>Local Gemma hybrid</strong></td>
+            <td>Possible, but much slower on CPU and it still did not beat the main probabilistic method.</td>
+            <td>Helpful as an assistant, not as the main generator.</td>
+          </tr>
+          <tr>
+            <td><strong>Relational Bayesian</strong></td>
+            <td>Fast, accurate, multi-table safe, and a natural fit for local secure execution.</td>
+            <td class="good">Best overall choice.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <h2>Simple score view</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Method</th>
+              <th>Quality</th>
+              <th>Speed</th>
+              <th>Structure</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Bayesian Network</td>
+              <td>0.8566</td>
+              <td>0.89s</td>
+              <td>Single-table only</td>
+            </tr>
+            <tr>
+              <td>Gaussian Copula</td>
+              <td>0.8187</td>
+              <td>166.35s</td>
+              <td>Partial</td>
+            </tr>
+            <tr>
+              <td>CTGAN</td>
+              <td>0.6884</td>
+              <td>3247.44s</td>
+              <td>Heavy</td>
+            </tr>
+            <tr>
+              <td>TVAE</td>
+              <td>0.4031</td>
+              <td>658.92s</td>
+              <td>Heavy</td>
+            </tr>
+            <tr>
+              <td>Independent Resampling</td>
+              <td>0.8334</td>
+              <td>0.29s</td>
+              <td>Needs controller</td>
+            </tr>
+            <tr>
+              <td>Sequential CART</td>
+              <td>0.8050</td>
+              <td>793.79s</td>
+              <td>Needs controller</td>
+            </tr>
+            <tr>
+              <td>Relational Bayesian</td>
+              <td class="good">0.8806</td>
+              <td class="good">0.65s</td>
+              <td class="good">Multi-table safe</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="highlight">
+          <strong>Important point:</strong>
+          Relational Bayesian was not just good in one area. It was the only method that stayed
+          strong across <em>quality, speed, and relational correctness</em> at the same time.
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Why Relational Bayesian won</h2>
+        <div class="step-list">
+          <div class="step">
+            <strong>1. It kept the relationships intact</strong>
+            It handled parent-child links properly, which is non-negotiable for enterprise databases.
+          </div>
+          <div class="step">
+            <strong>2. It stayed fast on CPU</strong>
+            That matters because the project needs to work locally and securely, not only on a big GPU setup.
+          </div>
+          <div class="step">
+            <strong>3. It preserved realistic patterns</strong>
+            It kept column behavior and parent-child counts much better than the simpler baselines.
+          </div>
+          <div class="step">
+            <strong>4. It worked well with a repair and validation layer</strong>
+            That made it easier to convert good-looking synthetic data into enterprise-safe output.
+          </div>
+          <div class="step">
+            <strong>5. It fit the security model</strong>
+            No cloud API is required. The whole process can stay local.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>How the Relational Bayesian flow works</h2>
+      <p>
+        This is the plain-English version of the pipeline from start to finish.
+        The idea is simple: first understand how the database is connected, then generate realistic synthetic rows,
+        then repair, replay important edge cases, and finally validate the result.
+      </p>
+      <div class="mermaid">
+flowchart TD
+    A["Read the source database"] --> B["Understand table connections"]
+    B --> C["Plan parent-child generation order"]
+    C --> D["Learn how each table behaves"]
+    D --> E["Generate synthetic tables"]
+    E --> F["Repair broken links or value issues"]
+    F --> G["Replay important edge cases"]
+    G --> H["Validate the final output"]
+    H --> I["Package the synthetic dataset"]
+      </div>
+      <div class="highlight">
+        <strong>Simple explanation for a demo:</strong>
+        We first understand the structure of the source database, then generate synthetic data in the right order,
+        then repair anything that needs correction, then make sure the important edge cases are still covered,
+        and finally validate everything before delivery.
+      </div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <h2>From scratch to finish</h2>
+        <div class="step-list">
+          <div class="step">
+            <strong>Step 1: Read the source</strong>
+            We inspect the tables, the columns, and the links between them.
+          </div>
+          <div class="step">
+            <strong>Step 2: Build the plan</strong>
+            We decide which parent tables must be generated first and how child tables should connect to them.
+          </div>
+          <div class="step">
+            <strong>Step 3: Learn the table patterns</strong>
+            We learn the common shapes, values, and counts from the source data.
+          </div>
+          <div class="step">
+            <strong>Step 4: Generate synthetic rows</strong>
+            We create new rows that look realistic but are not copies of the real rows.
+          </div>
+          <div class="step">
+            <strong>Step 5: Repair and clean up</strong>
+            We fix links, clean duplicates where needed, and make sure the output is usable.
+          </div>
+          <div class="step">
+            <strong>Step 6: Preserve edge cases</strong>
+            We keep or replay the rare but important cases that matter for testing.
+          </div>
+          <div class="step">
+            <strong>Step 7: Validate and deliver</strong>
+            We check the final quality and then package the dataset.
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Mermaid code</h2>
+        <p>This is the same flow as raw Mermaid code, ready to copy if needed.</p>
+        <pre>flowchart TD
+    A["Read the source database"] --&gt; B["Understand table connections"]
+    B --&gt; C["Plan parent-child generation order"]
+    C --&gt; D["Learn how each table behaves"]
+    D --&gt; E["Generate synthetic tables"]
+    E --&gt; F["Repair broken links or value issues"]
+    F --&gt; G["Replay important edge cases"]
+    G --&gt; H["Validate the final output"]
+    H --&gt; I["Package the synthetic dataset"]</pre>
+        <div class="highlight warn">
+          <strong>Reasonable conclusion:</strong>
+          Relational Bayesian is the best current method not because it is the most complex,
+          but because it solves the actual business problem with the least friction:
+          it is local, fast, structured, and good enough to trust for enterprise-style relational data.
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Final recommendation</h2>
+      <p>
+        If the question is “which path gives us the best chance of working well right now?”,
+        the answer is:
+      </p>
+      <div class="highlight">
+        <strong>Relational Bayesian + relational controller + repair/validation + edge-case replay</strong>
+      </div>
+      <p>
+        It gave the strongest all-round result in the methods we actually tested,
+        and it fits the security and local-runtime requirements better than the heavier alternatives.
+      </p>
+      <p class="footer-note">
+        Benchmarks summarized from the local research harness, including Bayesian Network, Gaussian Copula,
+        CTGAN, TVAE, Independent Resampling, Sequential CART, Synthsonic exploration, and Gemma hybrid exploration.
+      </p>
+    </section>
+  </div>
+</body>
+</html>

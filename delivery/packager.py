@@ -56,6 +56,8 @@ class DeliveryPackager:
         run_dir.mkdir(parents=True, exist_ok=True)
 
         row_counts = {}
+        edge_case_preview_tables = []
+        edge_case_counts = {}
         actual_output_format = self.output_format
         parquet_available = self.output_format != "parquet" or self._parquet_engine_available()
         if self.output_format == "parquet" and not parquet_available:
@@ -66,6 +68,23 @@ class DeliveryPackager:
             )
 
         for table_name, df in synthetic_datasets.items():
+            edge_case_df = (
+                df[df["_edge_case"] == True].copy()
+                if "_edge_case" in df.columns
+                else pd.DataFrame(columns=df.columns)
+            )
+            edge_case_counts[table_name] = int(len(edge_case_df))
+            if not edge_case_df.empty:
+                preview_df = self._normalize_for_export(edge_case_df.head(15))
+                edge_case_preview_tables.append(
+                    {
+                        "table_name": table_name,
+                        "edge_case_count": int(len(edge_case_df)),
+                        "preview_row_count": int(len(preview_df)),
+                        "rows": preview_df.to_dict(orient="records"),
+                    }
+                )
+
             # Remove internal metadata columns
             export_df = df.drop(columns=['_edge_case'], errors='ignore')
             export_df = self._normalize_for_export(export_df)
@@ -109,6 +128,19 @@ class DeliveryPackager:
             json.dump(manifest.model_dump(), f, indent=2, default=str)
 
         logger.info(f"[Delivery] Manifest written to {manifest_path}")
+
+        edge_case_preview = {
+            "run_id": run_id,
+            "source_name": source_name,
+            "total_edge_cases": int(sum(edge_case_counts.values())),
+            "tables": edge_case_preview_tables,
+            "edge_case_counts": edge_case_counts,
+            "timestamp": manifest.timestamp,
+        }
+        edge_case_preview_path = run_dir / "edge_case_preview.json"
+        with open(edge_case_preview_path, "w") as f:
+            json.dump(edge_case_preview, f, indent=2, default=str)
+        logger.info(f"[Delivery] Edge-case preview written to {edge_case_preview_path}")
 
         # Compress if configured
         if self.compress:

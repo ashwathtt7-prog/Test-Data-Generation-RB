@@ -1,0 +1,5 @@
+method,column_shapes,correlation_similarity,numeric_tail_recall,rare_category_recall,null_pattern_similarity,privacy_score,train_time_sec,gen_time_sec,peak_memory_mb,overall_quality
+Bayesian Network,0.8841,0.8904,0.9454,1.0,1.0,0.4946,0.89,0.48,30.0,0.8566
+Gaussian Copula,0.734,0.746,0.8389,1.0,1.0,0.8769,166.35,5.77,150.0,0.8187
+CTGAN,0.592,0.6142,0.7665,1.0,1.0,0.5642,3247.44,6.19,700.0,0.6884
+TVAE,0.4733,0.5254,0.5387,0.0,1.0,0.3219,658.92,4.85,300.0,0.4031

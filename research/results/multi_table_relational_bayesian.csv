@@ -1,0 +1,2 @@
+method,rows_real,rows_synthetic,avg_column_shapes,fk_validity_rate,orphan_rows,cardinality_similarity,train_time_sec,gen_time_sec,peak_memory_mb
+Relational Bayesian,65000,65000,0.9269,1.0,0,0.9137,0.77,2.21,52.08

@@ -4,7 +4,7 @@ import { forceCollide } from 'd3-force-3d';
 import axios from 'axios';
 import { Maximize2, X } from 'lucide-react';
 
-const API_BASE = "http://localhost:8001/api";
+const API_BASE = "http://localhost:8002/api";
 
 const DOMAIN_COLORS = {
   customer_management: '#2563eb',

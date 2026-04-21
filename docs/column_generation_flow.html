@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Column Generation Flow - Relational Bayesian</title>
+  <script type="module">
+    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+    mermaid.initialize({ startOnLoad: true, theme: "neutral" });
+  </script>
+  <style>
+    :root {
+      --bg: #f6f8fc;
+      --card: #ffffff;
+      --line: #d8e1ec;
+      --text: #0f172a;
+      --muted: #5b6b82;
+      --accent: #0f766e;
+      --accent-soft: #def7f4;
+      --blue-soft: #eaf3ff;
+      --amber-soft: #fff4db;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px;
+      font-family: "Segoe UI", Tahoma, sans-serif;
+      background: linear-gradient(180deg, #f8fbff 0%, #eef4fb 100%);
+      color: var(--text);
+    }
+    .wrap {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: grid;
+      gap: 20px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      padding: 24px 28px;
+      box-shadow: 0 16px 40px rgba(15, 23, 42, 0.06);
+    }
+    .eyebrow {
+      display: inline-block;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    h1, h2, h3 { margin: 0; color: var(--text); }
+    h1 { margin-top: 14px; font-size: 34px; line-height: 1.15; }
+    h2 { font-size: 24px; margin-bottom: 12px; }
+    h3 { font-size: 18px; margin-bottom: 8px; }
+    p, li {
+      font-size: 15px;
+      line-height: 1.68;
+      color: var(--muted);
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+    .note {
+      margin-top: 14px;
+      border-left: 5px solid var(--accent);
+      border-radius: 16px;
+      padding: 14px 16px;
+      background: #f8fffe;
+    }
+    .step-list {
+      display: grid;
+      gap: 14px;
+    }
+    .step {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: #fbfdff;
+      padding: 16px;
+    }
+    .step strong {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 15px;
+      color: var(--text);
+    }
+    .example {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 16px;
+      background: var(--blue-soft);
+      margin-top: 10px;
+    }
+    .example.alt {
+      background: var(--amber-soft);
+    }
+    pre {
+      margin: 0;
+      white-space: pre-wrap;
+      font-family: Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.55;
+      color: #0f172a;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      overflow: hidden;
+      font-size: 14px;
+    }
+    th, td {
+      padding: 13px 12px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #f8fafc;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    tr:last-child td { border-bottom: none; }
+    .footer {
+      font-size: 13px;
+      color: #64748b;
+    }
+    @media (max-width: 980px) {
+      body { padding: 16px; }
+      .grid-2 { grid-template-columns: 1fr; }
+      .card { padding: 20px; }
+      h1 { font-size: 28px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="card">
+      <span class="eyebrow">Column Logic</span>
+      <h1>How a column is turned into synthetic data</h1>
+      <p>
+        This page explains the actual routing logic in the current Relational Bayesian implementation.
+        The key point is: <strong>not all columns are handled the same way</strong>. The system first looks at
+        what kind of column it is, then decides how to model it, how to generate it, and how to repair it later.
+      </p>
+      <div class="note">
+        <strong style="color:#0f172a;">Important truth:</strong>
+        the current implementation does not use one giant model for every column.
+        Instead, it combines:
+        database inspection, schema parsing, a probabilistic table model, a relational controller,
+        a repair layer, and an edge-case replay layer.
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Full column decision flow</h2>
+      <div class="mermaid">
+flowchart TD
+    A["Source column enters pipeline"] --> B["Read schema metadata + sample values"]
+    B --> C{"Is it a table-link column? PK/FK/ID?"}
+    C -- "Yes" --> D["Relational controller handles it"]
+    C -- "No" --> E{"Is dtype numeric?"}
+    E -- "Yes" --> F{"Low-cardinality numeric?"}
+    F -- "Yes" --> G["Treat like discrete numeric / category-like"]
+    F -- "No" --> H["Treat like continuous numeric"]
+    E -- "No" --> I{"Is it datetime dtype?"}
+    I -- "Yes" --> J["Treat as datetime-like; later temporal repair applies"]
+    I -- "No" --> K["Treat as object/text/categorical"]
+
+    D --> L["Generate fresh synthetic keys or rewire to synthetic parents"]
+    G --> M["Learn value frequencies"]
+    H --> N["Learn percentiles + numeric correlation"]
+    J --> O["Model as source values then repair temporal ordering later"]
+    K --> P["Learn categorical value frequencies"]
+
+    M --> Q["Sample synthetic values"]
+    N --> R["Use Gaussian copula + percentile interpolation"]
+    O --> S["Sample values, then repair date ordering if needed"]
+    P --> T["Sample synthetic values by category probability"]
+    L --> U["Column written into synthetic table"]
+    Q --> U
+    R --> U
+    S --> U
+    T --> U
+
+    U --> V["Run deterministic repairs"]
+    V --> W["Run edge-case replay"]
+    W --> X["Run validation"]
+    X --> Y["Final synthetic column output"]
+      </div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <h2>Step 1: Read the column</h2>
+        <p>
+          The pipeline starts with:
+        </p>
+        <ul>
+          <li>schema metadata from the database</li>
+          <li>SQLGlot-parsed DDL relationships</li>
+          <li>sample values from SQL reads</li>
+          <li>pandas dtype information</li>
+        </ul>
+        <div class="example">
+          <pre>Column: INVOICE_TOTAL
+dtype: float64
+sample values: 120.50, 300.00, 1450.75, 8900.00
+null rate: low
+table: INVC</pre>
+        </div>
+        <p>
+          At this point the system knows: what table the column belongs to, whether it looks numeric,
+          whether it behaves like a key, and what the real values look like.
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>Step 2: Decide the route</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>If the column looks like...</th>
+              <th>Then the system does...</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Primary key / foreign key / identifier</td>
+              <td>Hands it to the relational controller instead of modeling it like normal business data.</td>
+            </tr>
+            <tr>
+              <td>Continuous numeric</td>
+              <td>Learns percentiles and numeric relationships.</td>
+            </tr>
+            <tr>
+              <td>Low-cardinality numeric</td>
+              <td>Treats it like a discrete value distribution.</td>
+            </tr>
+            <tr>
+              <td>Text / object / category</td>
+              <td>Learns value frequencies and samples from them.</td>
+            </tr>
+            <tr>
+              <td>Date-like / time-like</td>
+              <td>Keeps the values flowing through generation, then later fixes temporal ordering if needed.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>If numeric, this happens</h2>
+      <div class="mermaid">
+flowchart LR
+    A["Numeric column"] --> B{"Unique ratio low?"}
+    B -- "Yes" --> C["Discrete numeric model"]
+    B -- "No" --> D["Continuous numeric model"]
+    C --> E["Learn value frequencies"]
+    D --> F["Learn percentile curve"]
+    D --> G["Learn correlation matrix with other numeric columns"]
+    G --> H["Gaussian copula sampling"]
+    F --> I["Map sampled uniform values through percentile interpolation"]
+    E --> J["Sample numeric category-like values"]
+    H --> I
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <h3>Continuous numeric example</h3>
+          <div class="example">
+            <pre>Column: INVOICE_TOTAL
+Real values:
+120, 300, 450, 800, 1400, 9000</pre>
+          </div>
+          <p>
+            The model stores percentiles. A simplified picture:
+          </p>
+          <div class="example alt">
+            <pre>0th   = 120
+25th  = 300
+50th  = 625
+75th  = 1400
+100th = 9000</pre>
+          </div>
+          <p>
+            Then if it samples a uniform value <code>u = 0.60</code>, it maps that to the 60th percentile
+            and interpolates a realistic synthetic value from the percentile curve.
+          </p>
+          <div class="example alt">
+            <pre>u = 0.60
+target percentile = 60
+x = interpolate(percentile_curve, 60)</pre>
+          </div>
+        </div>
+
+        <div>
+          <h3>Numeric relationship example</h3>
+          <div class="example">
+            <pre>Columns:
+INVOICE_TOTAL
+TAX_AMOUNT</pre>
+          </div>
+          <p>
+            If these move together in the real data, the model learns a correlation matrix:
+          </p>
+          <div class="example alt">
+            <pre>corr(INVOICE_TOTAL, TAX_AMOUNT) = 0.81</pre>
+          </div>
+          <p>
+            Then it samples correlated normal variables:
+          </p>
+          <div class="example alt">
+            <pre>z ~ N(0, Σ)
+u = Φ(z)</pre>
+          </div>
+          <p>
+            where:
+          </p>
+          <ul>
+            <li><code>Σ</code> is the correlation matrix</li>
+            <li><code>Φ</code> is the normal CDF</li>
+            <li><code>u</code> becomes the input to percentile interpolation</li>
+          </ul>
+          <p>
+            This is how the synthetic numeric columns stay linked instead of drifting apart randomly.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>If text or category, this happens</h2>
+      <div class="mermaid">
+flowchart LR
+    A["Text / object / category column"] --> B["Count each distinct value"]
+    B --> C["Convert counts to probabilities"]
+    C --> D["Sample synthetic values using those probabilities"]
+      </div>
+      <div class="grid-2">
+        <div>
+          <h3>Example</h3>
+          <div class="example">
+            <pre>ACCOUNT_STATUS_CD
+ACTIVE
+ACTIVE
+ACTIVE
+SUSPENDED
+CLOSED</pre>
+          </div>
+        </div>
+        <div>
+          <h3>Learned probabilities</h3>
+          <div class="example alt">
+            <pre>P(ACTIVE)    = 3 / 5 = 0.60
+P(SUSPENDED) = 1 / 5 = 0.20
+P(CLOSED)    = 1 / 5 = 0.20</pre>
+          </div>
+          <p>
+            During generation, Python samples using these probabilities, so the synthetic column keeps
+            the same general value mix.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>If date-like, this happens</h2>
+      <p>
+        In the current implementation, date-like fields are important to understand correctly:
+        they are not handled by a separate deep date model. They mainly flow through the table model
+        and then get cleaned up by temporal repair rules.
+      </p>
+      <div class="mermaid">
+flowchart LR
+    A["Date-like column"] --> B["Read source values"]
+    B --> C["Generate synthetic rows as part of table output"]
+    C --> D["Check configured earlier/later date rules"]
+    D --> E{"Earlier > later?"}
+    E -- "Yes" --> F["Swap into min/max order"]
+    E -- "No" --> G["Keep values as they are"]
+      </div>
+      <div class="example">
+        <pre>Example rule:
+START_DATE must be before END_DATE</pre>
+      </div>
+      <div class="example alt">
+        <pre>If generated row becomes:
+START_DATE = 2026-08-01
+END_DATE   = 2026-06-01
+
+repair changes it to:
+START_DATE = 2026-06-01
+END_DATE   = 2026-08-01</pre>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>If identifier / key column, this happens</h2>
+      <div class="mermaid">
+flowchart LR
+    A["ID / PK / FK column"] --> B{"Primary key?"}
+    B -- "Yes" --> C["Generate fresh synthetic key"]
+    B -- "No, foreign key" --> D["Assign from already-generated parent keys"]
+    C --> E["Write to synthetic table"]
+    D --> E
+      </div>
+      <p>
+        Key columns are not treated as normal business values because that would break relational integrity.
+      </p>
+      <div class="example">
+        <pre>Real:
+customer_id = 101
+billing_account_id = 7001
+invoice_id = 90001</pre>
+      </div>
+      <div class="example alt">
+        <pre>Synthetic:
+customer_id = 550301
+billing_account_id = 880042
+invoice_id = 990771</pre>
+      </div>
+      <p>
+        Then foreign keys are stitched to these synthetic parent IDs, not to the original real IDs.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>Repair layer: what exactly is checked by column</h2>
+      <div class="step-list">
+        <div class="step">
+          <strong>Allowed-value repair</strong>
+          If a policy says a column can only contain a known set of values, the repair layer checks:
+          <div class="example alt">
+            <pre>invalid_mask = non-null value AND value not in allowed_values</pre>
+          </div>
+          If the mask is true, those values are replaced by randomly sampled legal values from the allowed set.
+        </div>
+        <div class="step">
+          <strong>Foreign-key stitching</strong>
+          For each FK column in a child table, it checks whether the parent table has already been generated.
+          If yes, it replaces the child FK column with sampled values from the real synthetic parent-key pool.
+        </div>
+        <div class="step">
+          <strong>Temporal repair</strong>
+          For each configured earlier/later pair:
+          <div class="example alt">
+            <pre>violation = earlier_date > later_date</pre>
+          </div>
+          If violated, it rewrites:
+          <div class="example alt">
+            <pre>earlier = min(earlier, later)
+later   = max(earlier, later)</pre>
+          </div>
+        </div>
+        <div class="step">
+          <strong>Entity uniqueness repair</strong>
+          Only for entity-style identifier columns, and not for FK columns.
+          If duplicates exist:
+          <ul>
+            <li>numeric identifiers become <code>1..N</code></li>
+            <li>string identifiers become <code>COLUMN_000001</code>, <code>COLUMN_000002</code>, and so on</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Edge-case replay: what happens to a selected row</h2>
+      <p>
+        After baseline generation, a percentage of rows is chosen and mutated. The selected row is copied into a template,
+        and then one flagged edge-case rule is applied.
+      </p>
+      <div class="mermaid">
+flowchart LR
+    A["Synthetic baseline row"] --> B["Choose edge-case flag for one column"]
+    B --> C{"Flag type?"}
+    C -- "negative" --> D["Force numeric value negative"]
+    C -- "extreme" --> E["Push value above observed max"]
+    C -- "null" --> F["Set value to null"]
+    C -- "future" --> G["Set date to far future"]
+    C -- "duplicate" --> H["Replace with mode"]
+    D --> I["Write mutated row back"]
+    E --> I
+    F --> I
+    G --> I
+    H --> I
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>One full example from column type to output</h2>
+      <div class="example">
+        <pre>Source column: INVOICE_TOTAL
+Type: float64
+Role: business numeric column</pre>
+      </div>
+      <div class="step-list" style="margin-top:14px;">
+        <div class="step">
+          <strong>1. Read</strong>
+          SQL + pandas load the source values into a DataFrame.
+        </div>
+        <div class="step">
+          <strong>2. Route</strong>
+          Because it is numeric and not a key column, it is sent to the continuous numeric path.
+        </div>
+        <div class="step">
+          <strong>3. Learn</strong>
+          The model stores percentiles, null rate, and numeric relationships with other numeric columns.
+        </div>
+        <div class="step">
+          <strong>4. Generate</strong>
+          A Gaussian-copula-based numeric sample is produced, then converted through percentile interpolation.
+        </div>
+        <div class="step">
+          <strong>5. Repair</strong>
+          If the value violates any configured rule, the deterministic repair layer fixes it.
+        </div>
+        <div class="step">
+          <strong>6. Edge case</strong>
+          If chosen for replay, it might be pushed to zero, negative, or extreme.
+        </div>
+        <div class="step">
+          <strong>7. Validate</strong>
+          The final synthetic value distribution is compared back to the source behavior.
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Bottom line</h2>
+      <div class="note">
+        <strong style="color:#0f172a;">How generation really happens:</strong>
+        the system first decides what kind of column it is looking at, then routes that column to the right handling path,
+        then learns a distribution or structure rule for that path, then generates synthetic values, then repairs and enriches them.
+      </div>
+      <p class="footer">
+        File location: <code>D:\GAN-SYNTHETIC-DATA-RB\docs\column_generation_flow.html</code>
+      </p>
+    </section>
+  </div>
+</body>
+</html>

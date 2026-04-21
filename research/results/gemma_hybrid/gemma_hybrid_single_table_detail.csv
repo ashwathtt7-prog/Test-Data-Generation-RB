@@ -1,0 +1,7 @@
+method,table,rows_real,rows_synthetic,column_shapes,correlation_similarity,numeric_tail_recall,rare_category_recall,null_pattern_similarity,privacy_score,train_time_sec,gen_time_sec,peak_memory_mb,gemma_calls,cache_hits,heuristic_hits
+Gemma Hybrid,SVC_PLAN_REF,20,20,1.0,1.0,1.0,N/A,1.0,0.0,0.01,0.01,0.03,0,0,13
+Gemma Hybrid,CUST_MSTR,5000,5000,0.9112,0.9857,0.9892,0.8089,0.9995,0.4992,0.07,0.21,6.29,0,5,14
+Gemma Hybrid,SUBSCR_ACCT,8000,8000,0.853,0.8267,0.9408,0.753,1.0,0.8726,260.63,0.25,7.69,3,0,12
+Gemma Hybrid,PYMT,12000,12000,0.8464,0.4005,0.7858,0.9068,0.9998,1.0,84.09,0.3,8.66,1,0,12
+Gemma Hybrid,CDR_REC,30000,30000,0.7573,0.8513,0.9422,0.5284,1.0,1.0,299.91,2.36,39.73,4,0,15
+Gemma Hybrid,PUBLIC_BENCHMARK,5000,5000,0.9436,0.9858,0.9439,1.0,1.0,0.5551,0.06,0.07,3.25,0,0,10

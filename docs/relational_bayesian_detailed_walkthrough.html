@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Relational Bayesian Detailed Walkthrough</title>
+  <script type="module">
+    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+    mermaid.initialize({ startOnLoad: true, theme: "neutral" });
+  </script>
+  <style>
+    :root {
+      --bg: #f5f8fc;
+      --card: #ffffff;
+      --line: #d8e2ee;
+      --text: #1e293b;
+      --muted: #5b6b82;
+      --accent: #0f766e;
+      --accent-soft: #def7f4;
+      --blue-soft: #e7f0ff;
+      --amber-soft: #fff5db;
+      --rose-soft: #ffe8ec;
+      --ink: #0f172a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px;
+      font-family: "Segoe UI", Tahoma, sans-serif;
+      background: linear-gradient(180deg, #f8fbff 0%, #edf4fb 100%);
+      color: var(--text);
+    }
+    .wrap {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: grid;
+      gap: 20px;
+    }
+    .hero, .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      box-shadow: 0 18px 44px rgba(15, 23, 42, 0.06);
+    }
+    .hero { padding: 30px; }
+    .card { padding: 24px 28px; }
+    .eyebrow {
+      display: inline-block;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    h1, h2, h3 { margin: 0; color: var(--ink); }
+    h1 { margin-top: 14px; font-size: 34px; line-height: 1.15; }
+    h2 { font-size: 24px; margin-bottom: 14px; }
+    h3 { font-size: 18px; margin-bottom: 8px; }
+    p, li {
+      font-size: 15px;
+      line-height: 1.68;
+      color: var(--muted);
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .note {
+      margin-top: 14px;
+      border-left: 5px solid var(--accent);
+      background: #f7fffe;
+      border-radius: 16px;
+      padding: 14px 16px;
+    }
+    .step-list {
+      display: grid;
+      gap: 14px;
+      margin-top: 10px;
+    }
+    .step {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: #fbfdff;
+      padding: 16px;
+    }
+    .step strong {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--ink);
+      font-size: 15px;
+    }
+    .mini {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 8px;
+    }
+    .example-box {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 16px;
+      background: #fcfdff;
+    }
+    .example-box.blue { background: var(--blue-soft); }
+    .example-box.amber { background: var(--amber-soft); }
+    .example-box.rose { background: var(--rose-soft); }
+    .example-box pre {
+      margin: 0;
+      white-space: pre-wrap;
+      font-family: Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.55;
+      color: #0f172a;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      overflow: hidden;
+      font-size: 14px;
+    }
+    th, td {
+      padding: 13px 12px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #f8fafc;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink);
+    }
+    tr:last-child td { border-bottom: none; }
+    pre.code {
+      margin: 0;
+      padding: 18px;
+      border-radius: 18px;
+      background: #0f172a;
+      color: #e2e8f0;
+      overflow-x: auto;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .footer {
+      font-size: 13px;
+      color: #64748b;
+    }
+    @media (max-width: 980px) {
+      body { padding: 16px; }
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .hero, .card { padding: 20px; }
+      h1 { font-size: 28px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <span class="eyebrow">Detailed Walkthrough</span>
+      <h1>What Relational Bayesian is actually doing, from input to output</h1>
+      <p>
+        This view explains the full method in a visual, step-by-step way with one example carried
+        from the very beginning to the very end. The goal is simple: show what goes in, what the
+        method learns, why each step exists, and what comes out at the end.
+      </p>
+      <div class="note">
+        <strong style="color:#0f172a;">Plain-English summary:</strong>
+        Relational Bayesian is not just making fake rows. It first understands how the database is
+        connected, then learns how each table behaves, then creates new rows in the right order,
+        then repairs them, then preserves important edge cases, and only then delivers the output.
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>End-to-end picture</h2>
+      <div class="mermaid">
+flowchart LR
+    A["Input: source database"] --> B["Read tables, columns, row counts, links"]
+    B --> C["Build a parent-child plan"]
+    C --> D["Learn how each table behaves"]
+    D --> E["Generate synthetic parent tables first"]
+    E --> F["Generate synthetic child tables next"]
+    F --> G["Repair broken links and value issues"]
+    G --> H["Replay rare edge cases"]
+    H --> I["Validate the synthetic result"]
+    I --> J["Package the final output"]
+      </div>
+      <div class="note">
+        <strong style="color:#0f172a;">Why each block exists:</strong>
+        Without the left side, the generator would not know how tables connect. Without the middle,
+        the rows would not look realistic. Without the right side, the output would not be safe or
+        useful for testing.
+      </div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <h2>Example input</h2>
+        <p>
+          Imagine a simple telecom chain like this:
+          one customer has one billing account, one billing account has many invoices,
+          and one invoice has many line items.
+        </p>
+        <div class="example-box blue">
+          <div class="mini">Source example</div>
+          <pre>CUST_MSTR
+customer_id = 101
+customer_name = "Asha Nair"
+
+BLNG_ACCT
+billing_account_id = 7001
+customer_id = 101
+status = "ACTIVE"
+
+INVC
+invoice_id = 90001
+billing_account_id = 7001
+invoice_total = 1450.75
+
+INVC_LN_ITEM
+invoice_id = 90001
+description = "Data pack"
+amount = 799.00</pre>
+        </div>
+        <p>
+          This is the kind of input the method sees. It is not only looking at values; it is also
+          looking at how these rows depend on one another.
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>What the method wants to preserve</h2>
+        <div class="step-list">
+          <div class="step">
+            <strong>1. Table structure</strong>
+            The same table layout must remain usable.
+          </div>
+          <div class="step">
+            <strong>2. Row realism</strong>
+            New rows should look like they belong in the same system.
+          </div>
+          <div class="step">
+            <strong>3. Relationships</strong>
+            Child rows must still point to valid parent rows.
+          </div>
+          <div class="step">
+            <strong>4. Counts and patterns</strong>
+            If one account usually has several invoices, that behavior should still appear.
+          </div>
+          <div class="step">
+            <strong>5. Important rare cases</strong>
+            The final output should still cover strange but useful test scenarios.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Step-by-step walkthrough with the same example</h2>
+      <div class="step-list">
+        <div class="step">
+          <strong>Step 1: Read the source database</strong>
+          The system first reads all tables, columns, and obvious links. In our example, it sees that
+          `CUST_MSTR` connects to `BLNG_ACCT`, `BLNG_ACCT` connects to `INVC`, and `INVC` connects to
+          `INVC_LN_ITEM`.
+          <div class="note">Why this is done: without this, the method would only see isolated tables and would lose the business flow.</div>
+        </div>
+
+        <div class="step">
+          <strong>Step 2: Build the relational plan</strong>
+          The controller decides the order of generation:
+          first customer, then billing account, then invoice, then invoice line item.
+          It also learns how many child rows usually hang off each parent row.
+          <div class="note">Why this is done: invoices cannot be generated safely before billing accounts exist.</div>
+        </div>
+
+        <div class="step">
+          <strong>Step 3: Learn each table’s normal behavior</strong>
+          For every table, the method learns patterns like:
+          common statuses, common ranges, common categories, null behavior, and general row shape.
+          <div class="note">What it is doing: it is learning probabilities, not copying raw rows one by one.</div>
+        </div>
+
+        <div class="step">
+          <strong>Step 4: Generate the parent tables</strong>
+          It first creates new synthetic customer rows, then synthetic billing accounts that point to those new customers.
+          <div class="example-box amber">
+            <div class="mini">Generated example</div>
+            <pre>CUST_MSTR
+customer_id = 550301
+customer_name = "Priya Thomas"
+
+BLNG_ACCT
+billing_account_id = 880042
+customer_id = 550301
+status = "ACTIVE"</pre>
+          </div>
+          <div class="note">Why this matters: the synthetic billing account is not floating alone; it still belongs to a synthetic customer.</div>
+        </div>
+
+        <div class="step">
+          <strong>Step 5: Generate the child tables</strong>
+          Once parents exist, the system creates invoices and line items that point to those already-generated parent rows.
+          <div class="example-box amber">
+            <div class="mini">Generated example</div>
+            <pre>INVC
+invoice_id = 990771
+billing_account_id = 880042
+invoice_total = 1512.30
+
+INVC_LN_ITEM
+invoice_id = 990771
+description = "Data add-on"
+amount = 805.10</pre>
+          </div>
+          <div class="note">Why this is done: the method is preserving the chain, not just individual table realism.</div>
+        </div>
+
+        <div class="step">
+          <strong>Step 6: Repair and clean up</strong>
+          After generation, the system checks for things like broken links, strange values, duplicates, and sequence issues.
+          If needed, it repairs them.
+          <div class="note">Why this is done: even a good generator can still produce rows that need final cleanup before delivery.</div>
+        </div>
+
+        <div class="step">
+          <strong>Step 7: Replay edge cases</strong>
+          The method can then intentionally keep or replay rare but useful test conditions,
+          such as unusual balances, odd dates, or special boundary values.
+          <div class="example-box rose">
+            <div class="mini">Edge-case example</div>
+            <pre>INVC
+invoice_total = -25.50
+or
+due_date far in the future
+or
+rare account + invoice combination</pre>
+          </div>
+          <div class="note">Why this is done: test data is more useful when it includes not just normal cases, but also difficult ones.</div>
+        </div>
+
+        <div class="step">
+          <strong>Step 8: Validate the result</strong>
+          The system checks whether the synthetic data still looks believable,
+          whether the links are intact, and whether the output is usable for testing.
+          <div class="note">Why this is done: the data should not only exist; it should be trustworthy enough to use.</div>
+        </div>
+
+        <div class="step">
+          <strong>Step 9: Package the output</strong>
+          Once the data passes the checks, the final synthetic tables are exported and made available for viewing, testing, and delivery.
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Tracked example: what happens to the same input at every step</h2>
+      <p>
+        This section follows one exact example from the real source row set all the way to the final
+        synthetic output. So instead of only seeing the names of the steps, you can point to one example
+        and show how it changes from stage to stage.
+      </p>
+
+      <div class="step-list">
+        <div class="step">
+          <strong>Step 1: Real input enters the pipeline</strong>
+          <div class="example-box blue">
+            <div class="mini">Input right now</div>
+            <pre>CUST_MSTR
+customer_id = 101
+customer_name = "Asha Nair"
+
+BLNG_ACCT
+billing_account_id = 7001
+customer_id = 101
+status = "ACTIVE"
+
+INVC
+invoice_id = 90001
+billing_account_id = 7001
+invoice_total = 1450.75
+
+INVC_LN_ITEM
+invoice_id = 90001
+description = "Data pack"
+amount = 799.00</pre>
+          </div>
+          <div class="note">What the method does here: it simply reads the real input and prepares to understand the structure.</div>
+          <div class="note"><strong style="color:#0f172a;">How it does it:</strong> This step is done with <strong>database schema inspection + SQL table reads</strong>. In practice, the Python pipeline opens the selected source database connection, asks the database what tables and columns exist, reads column types and row counts, and then pulls real rows with SQL queries into pandas DataFrames. So the actual method being used here is: <strong>Python orchestration</strong> + <strong>database metadata inspection</strong> + <strong>SQL reads</strong> + <strong>pandas DataFrame loading</strong>.</div>
+        </div>
+
+        <div class="step">
+          <strong>Step 2: The method understands the links</strong>
+          <div class="example-box amber">
+            <div class="mini">What it learns from the same input</div>
+            <pre>customer_id 101
+  └── billing_account_id 7001
+        └── invoice_id 90001
+              └── line item belongs to invoice 90001</pre>
+          </div>
+          <div class="note">What changed: no values changed yet. The system now understands who depends on whom.</div>
+          <div class="note"><strong style="color:#0f172a;">How it does it:</strong> This step uses <strong>foreign-key metadata inspection</strong> plus <strong>DDL parsing</strong>. The Python code checks the schema for declared key relationships, then parses SQL DDL files to understand intended table-to-table links. Those links are merged into one relationship map. After that, the system builds an in-memory dependency graph, which is the structure it uses for planning the rest of the run.</div>
+        </div>
+
+        <div class="step">
+          <strong>Step 3: The method decides the generation order</strong>
+          <div class="example-box amber">
+            <div class="mini">Generation plan for this same chain</div>
+            <pre>Generate first:
+1. CUST_MSTR
+2. BLNG_ACCT
+3. INVC
+4. INVC_LN_ITEM</pre>
+          </div>
+          <div class="note">What changed: the example is now turned into an execution plan, so the child rows can be generated safely later.</div>
+          <div class="note"><strong style="color:#0f172a;">How it does it:</strong> This is done with a <strong>Python relational controller</strong> using <strong>topological sorting on the dependency graph</strong>. Once the graph is built, the controller walks that graph and sorts the tables so roots come first and dependent tables come later. Technically, this is a graph-ordering problem, and the method used is topological ordering. That ordered list becomes the generation plan.</div>
+        </div>
+
+        <div class="step">
+          <strong>Step 4: The method learns the table behavior</strong>
+          <div class="example-box amber">
+            <div class="mini">What it learns around this example</div>
+            <pre>BLNG_ACCT status:
+ACTIVE is common
+
+INVC total:
+Usually stays in a realistic billing range
+
+INVC_LN_ITEM amount:
+Usually part of the invoice total
+
+Parent-child pattern:
+One billing account can have many invoices</pre>
+          </div>
+          <div class="note">What changed: the system now knows the typical shape of values and relationships around this example.</div>
+          <div class="note"><strong style="color:#0f172a;">How it does it:</strong> This is done with a <strong>per-table Bayesian-style probabilistic model</strong> implemented in Python. For categorical columns, it learns <strong>value frequencies</strong>. For numeric columns, it stores the real shape using <strong>percentiles</strong> instead of only mean and standard deviation. For nulls, it stores the <strong>null rate</strong>. For numeric columns that move together, it uses a <strong>correlation matrix</strong>, and later a <strong>Gaussian copula</strong>, so the generated numbers preserve relationships instead of becoming independent noise.</div>
+        </div>
+
+        <div class="step">
+          <strong>Step 5: It creates synthetic parent rows</strong>
+          <div class="example-box amber">
+            <div class="mini">Same example after parent generation</div>
+            <pre>CUST_MSTR
+customer_id = 550301
+customer_name = "Priya Thomas"
+
+BLNG_ACCT
+billing_account_id = 880042
+customer_id = 550301
+status = "ACTIVE"</pre>
+          </div>
+          <div class="note">What changed: the real IDs and name are gone. New synthetic parent rows now exist, but the relationship is still intact.</div>
+          <div class="note"><strong style="color:#0f172a;">How it does it:</strong> This step uses <strong>probability-based row sampling</strong> from the learned parent-table model. In code, the model samples new values column by column using the distributions it learned earlier. Then the controller creates <strong>fresh synthetic primary keys</strong> using Python and NumPy, rather than copying the original IDs. So technically this step is: <strong>sample synthetic parent attributes</strong> + <strong>assign brand-new parent keys</strong>.</div>
+        </div>
+
+        <div class="step">
+          <strong>Step 6: It creates synthetic child rows that point to those parents</strong>
+          <div class="example-box amber">
+            <div class="mini">Same example after child generation</div>
+            <pre>INVC
+invoice_id = 990771
+billing_account_id = 880042
+invoice_total = 1512.30
+
+INVC_LN_ITEM
+invoice_id = 990771
+description = "Data add-on"
+amount = 805.10</pre>
+          </div>
+          <div class="note">What changed: the invoice and line item are now synthetic too, and they correctly point to the synthetic billing account.</div>
+          <div class="note"><strong style="color:#0f172a;">How it does it:</strong> This step uses <strong>child-per-parent count learning</strong> plus <strong>foreign-key wiring</strong>. The system measures, from the real source data, how many child rows typically belong to each parent. Then it samples child rows from the child-table Bayesian model and assigns their foreign keys only from the synthetic parent IDs that were already created. So the actual method is: <strong>learn child-count distributions from source data</strong> + <strong>sample child rows</strong> + <strong>attach them to synthetic parents using FK assignment</strong>.</div>
+        </div>
+
+        <div class="step">
+          <strong>Step 7: It repairs and cleans the generated output</strong>
+          <div class="example-box blue">
+            <div class="mini">What is checked on the same example</div>
+            <pre>Check:
+- Does invoice billing_account_id = 880042 exist?
+- Does line item invoice_id = 990771 exist?
+- Are the values still usable?
+- Are there any obvious duplicates or broken links?</pre>
+          </div>
+          <div class="note">What changed: the example is now checked and corrected if any part of the chain is broken.</div>
+          <div class="note"><strong style="color:#0f172a;">How it does it:</strong> This uses a <strong>deterministic Python repair layer</strong>. “Deterministic” means the pipeline applies explicit repair rules instead of relying on more sampling. It checks whether foreign keys resolve to valid parents, whether identifier-style fields stay unique, whether values still fit their expected column type, and whether obvious rule violations should be corrected. So the method here is <strong>rule-based post-processing</strong> on top of the generated tables.</div>
+        </div>
+
+        <div class="step">
+          <strong>Step 8: It replays an edge case on top of the same example</strong>
+          <div class="example-box rose">
+            <div class="mini">Same example with a rare test condition</div>
+            <pre>INVC
+invoice_id = 990771
+billing_account_id = 880042
+invoice_total = -25.50</pre>
+          </div>
+          <div class="note">What changed: the normal synthetic example is now deliberately turned into a difficult test case.</div>
+          <div class="note"><strong style="color:#0f172a;">How it does it:</strong> This is done with a <strong>controlled edge-case mutation engine</strong> written in Python. After the normal synthetic rows are already created, the engine chooses a small percentage of rows and deliberately modifies selected columns using explicit edge-case rules, such as negative values, extreme values, nulls, future dates, or unusual boundary conditions. So this is not random noise. It is a <strong>rule-driven replay layer</strong> designed specifically for test coverage.</div>
+        </div>
+
+        <div class="step">
+          <strong>Step 9: It validates the final version</strong>
+          <div class="example-box blue">
+            <div class="mini">Validation questions on this same example</div>
+            <pre>- Does the child row still point to a valid parent?
+- Does the row still look believable enough for testing?
+- Did the edge case survive correctly?
+- Is the whole chain still usable as test data?</pre>
+          </div>
+          <div class="note">What changed: the example is no longer just generated. It is now verified.</div>
+          <div class="note"><strong style="color:#0f172a;">How it does it:</strong> This step uses a <strong>validation layer with statistical checks + integrity checks</strong>. The Python validator compares the generated output back to the source behavior, checks whether relationships are still intact, checks whether row patterns are still believable, and verifies that the repaired and edge-case-enriched rows still make sense as a dataset. So the method here is: <strong>compare</strong>, <strong>check</strong>, and <strong>gate</strong>. The output is accepted only if it survives these checks.</div>
+        </div>
+
+        <div class="step">
+          <strong>Step 10: Final delivered synthetic output</strong>
+          <div class="example-box blue">
+            <div class="mini">Final result of the same original example</div>
+            <pre>CUST_MSTR
+customer_id = 550301
+customer_name = "Priya Thomas"
+
+BLNG_ACCT
+billing_account_id = 880042
+customer_id = 550301
+status = "ACTIVE"
+
+INVC
+invoice_id = 990771
+billing_account_id = 880042
+invoice_total = -25.50
+
+INVC_LN_ITEM
+invoice_id = 990771
+description = "Data add-on"
+amount = 805.10</pre>
+          </div>
+          <div class="note">This is the easiest way to explain the method: one real chain came in, a new synthetic chain came out, and the structure stayed intact all the way through.</div>
+          <div class="note"><strong style="color:#0f172a;">How it does it:</strong> This final step uses a <strong>delivery packager</strong> in Python. It writes the generated tables into output files, saves summary information such as row counts and validation details, and prepares the synthetic dataset for viewing and testing. Technically, this is the export stage of the pipeline: <strong>write the files</strong>, <strong>write the run summary</strong>, and <strong>publish the final synthetic output</strong>.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <h2>What the method is really doing under the hood</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Part of the method</th>
+              <th>What it really means</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Relational</td>
+              <td>It understands that tables depend on each other and must be generated in the right order.</td>
+            </tr>
+            <tr>
+              <td>Bayesian</td>
+              <td>It learns the likely patterns and probabilities of values, then uses those to create new rows.</td>
+            </tr>
+            <tr>
+              <td>Controller</td>
+              <td>It makes sure parents and children still connect properly.</td>
+            </tr>
+            <tr>
+              <td>Repair layer</td>
+              <td>It fixes issues that should not be carried into the final output.</td>
+            </tr>
+            <tr>
+              <td>Edge-case replay</td>
+              <td>It keeps the rare scenarios that are important for testing.</td>
+            </tr>
+            <tr>
+              <td>Validation</td>
+              <td>It checks that the generated result is realistic enough and structurally correct enough to use.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2>Why it is stronger than “just generate fake rows”</h2>
+        <div class="step-list">
+          <div class="step">
+            <strong>It keeps the business chain alive</strong>
+            A customer still leads to an account, an account still leads to invoices, and invoices still lead to items.
+          </div>
+          <div class="step">
+            <strong>It creates new rows, not copied rows</strong>
+            The output is synthetic, but it still looks believable.
+          </div>
+          <div class="step">
+            <strong>It is structured</strong>
+            It does not rely on guessing relationships later.
+          </div>
+          <div class="step">
+            <strong>It is controlled</strong>
+            Edge cases, repairs, and validation are all part of the flow.
+          </div>
+          <div class="step">
+            <strong>It is practical</strong>
+            The whole approach works well in a local and CPU-friendly setup.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Technical stack used in this RB system</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Stage</th>
+            <th>What is used</th>
+            <th>How it is used</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Schema reading</td>
+            <td>SQL + Python + pandas</td>
+            <td>The pipeline opens the selected database connection, runs SQL reads, and loads source tables into pandas DataFrames.</td>
+          </tr>
+          <tr>
+            <td>DDL parsing</td>
+            <td>SQLGlot</td>
+            <td>DDL files are parsed with SQLGlot to extract declared foreign-key relationships.</td>
+          </tr>
+          <tr>
+            <td>Graph building</td>
+            <td>NetworkX</td>
+            <td>An in-memory directed graph is built where tables and columns become nodes and relationships become edges.</td>
+          </tr>
+          <tr>
+            <td>Generation order</td>
+            <td>Python graph algorithm</td>
+            <td>Topological sorting is used so parent tables are always generated before child tables.</td>
+          </tr>
+          <tr>
+            <td>Per-table learning</td>
+            <td>Python probabilistic model</td>
+            <td>For each table, the model learns frequencies, percentiles, null rates, and numeric correlations.</td>
+          </tr>
+          <tr>
+            <td>Numeric dependency preservation</td>
+            <td>Gaussian copula</td>
+            <td>A correlation matrix is used to sample linked numeric columns together instead of independently.</td>
+          </tr>
+          <tr>
+            <td>Relational generation</td>
+            <td>Python relational controller</td>
+            <td>Parent-child count behavior is learned and then used to assign valid synthetic foreign keys.</td>
+          </tr>
+          <tr>
+            <td>Repairs</td>
+            <td>Deterministic Python rules</td>
+            <td>Explicit code rewrites broken FKs, invalid allowed values, temporal violations, and duplicate entity identifiers.</td>
+          </tr>
+          <tr>
+            <td>Edge cases</td>
+            <td>Rule-driven mutation engine</td>
+            <td>A selected percentage of synthetic rows is intentionally mutated into rare or difficult test cases.</td>
+          </tr>
+          <tr>
+            <td>Validation</td>
+            <td>Python statistical checks</td>
+            <td>KS test, JSD, chi-squared, FK checks, privacy checks, and business-rule checks are applied before delivery.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>How SQLGlot and NetworkX are used</h2>
+      <p>
+        Yes, both are part of the actual implementation.
+      </p>
+      <div class="mermaid">
+flowchart LR
+    A["DDL SQL files"] --> B["SQLGlot parser"]
+    B --> C["Declared FK relationships"]
+    C --> D["Relationship map"]
+    E["Source schema metadata"] --> D
+    D --> F["NetworkX directed graph"]
+    F --> G["Topological order"]
+    F --> H["Domain grouping"]
+    F --> I["Dependency lookups during generation"]
+      </div>
+      <div class="step-list">
+        <div class="step">
+          <strong>SQLGlot part</strong>
+          SQLGlot reads DDL files and finds `CREATE TABLE` plus `FOREIGN KEY` definitions.
+          From that, it extracts pairs like:
+          <div class="example-box blue">
+            <pre>BLNG_ACCT.CUSTOMER_ID -> CUST_MSTR.CUSTOMER_ID
+INVC.BILLING_ACCOUNT_ID -> BLNG_ACCT.BILLING_ACCOUNT_ID
+INVC_LN_ITEM.INVOICE_ID -> INVC.INVOICE_ID</pre>
+          </div>
+        </div>
+        <div class="step">
+          <strong>NetworkX part</strong>
+          NetworkX stores those relationships as an in-memory graph. Once the graph exists,
+          the controller can ask questions like:
+          <ul>
+            <li>Which tables are parents?</li>
+            <li>Which tables are children?</li>
+            <li>What must be generated first?</li>
+            <li>Which paths belong to one business chain?</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Important truth: this is not a full DAG-style Bayesian network learner</h2>
+      <p>
+        The current implementation uses the name “Bayesian,” but technically it is closer to a
+        <strong>probabilistic table model</strong> than a full structure-learning Bayesian network with
+        a learned directed graph between columns.
+      </p>
+      <div class="note">
+        <strong style="color:#0f172a;">What it actually does:</strong>
+        it learns per-column distributions and a numeric correlation structure, then samples from those.
+        The relational graph between tables is handled separately by the relational controller.
+      </div>
+      <div class="mermaid">
+flowchart TD
+    A["Table data"] --> B["Categorical columns: learn value frequencies"]
+    A --> C["Numeric columns: learn percentiles"]
+    A --> D["All columns: learn null rate"]
+    A --> E["Numeric columns together: learn correlation matrix"]
+    E --> F["Gaussian copula sampling"]
+    B --> G["Sample categorical values"]
+    C --> H["Sample numeric values by percentile interpolation"]
+    D --> I["Apply null mask"]
+    F --> H
+    G --> J["Synthetic table rows"]
+    H --> J
+    I --> J
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>What is learned per table, with formulas and an example</h2>
+      <div class="grid-2">
+        <div>
+          <h3>Categorical columns</h3>
+          <p>
+            For a categorical column like `ACCOUNT_STATUS_CD`, the model counts how often each value appears.
+          </p>
+          <div class="example-box blue">
+            <pre>ACTIVE   = 700 rows
+SUSPENDED= 200 rows
+CLOSED   = 100 rows
+Total    = 1000 rows</pre>
+          </div>
+          <p>
+            So the learned probabilities become:
+          </p>
+          <div class="example-box amber">
+            <pre>P(ACTIVE)    = 700 / 1000 = 0.70
+P(SUSPENDED) = 200 / 1000 = 0.20
+P(CLOSED)    = 100 / 1000 = 0.10</pre>
+          </div>
+          <p>
+            During generation, Python uses these probabilities to sample new status values.
+          </p>
+        </div>
+        <div>
+          <h3>Numeric columns</h3>
+          <p>
+            For a numeric column like `INVOICE_TOTAL`, the model stores percentiles instead of only
+            mean and standard deviation.
+          </p>
+          <div class="example-box blue">
+            <pre>0th percentile   = 20
+25th percentile  = 300
+50th percentile  = 800
+75th percentile  = 1400
+100th percentile = 9000</pre>
+          </div>
+          <p>
+            Later, if the model samples a uniform value <code>u = 0.60</code>, it converts that into the
+            60th percentile position and interpolates a realistic numeric value from the stored percentile curve.
+          </p>
+          <div class="example-box amber">
+            <pre>u = 0.60
+target percentile = 60
+x = interpolate(percentile_curve, 60)</pre>
+          </div>
+        </div>
+      </div>
+      <div class="grid-2" style="margin-top:20px;">
+        <div>
+          <h3>Null handling</h3>
+          <p>
+            For every column, the model stores the fraction of rows that are empty.
+          </p>
+          <div class="example-box blue">
+            <pre>null_rate = (# of null rows) / (total rows)</pre>
+          </div>
+          <p>
+            During generation, it applies a random null mask with the same probability.
+          </p>
+        </div>
+        <div>
+          <h3>Numeric relationship preservation</h3>
+          <p>
+            For numeric columns that move together, the model learns a correlation matrix:
+          </p>
+          <div class="example-box blue">
+            <pre>corr(INVOICE_TOTAL, TAX_AMT) = 0.81
+corr(INVOICE_TOTAL, DISCOUNT_AMT) = 0.42</pre>
+          </div>
+          <p>
+            Then it samples correlated normal values and converts them to uniform values using the normal CDF.
+          </p>
+          <div class="example-box amber">
+            <pre>z ~ N(0, Σ)
+u = Φ(z)</pre>
+          </div>
+          <p>
+            Those uniform values are then mapped back through the percentile curves of each numeric column.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>How the relational controller creates the multi-table output</h2>
+      <div class="step-list">
+        <div class="step">
+          <strong>1. Learn row counts per table</strong>
+          The controller remembers how many rows each real table has, so the synthetic version can target the same scale.
+        </div>
+        <div class="step">
+          <strong>2. Learn child-per-parent count distributions</strong>
+          Example:
+          <div class="example-box blue">
+            <pre>Real data:
+Account A -> 1 invoice
+Account B -> 3 invoices
+Account C -> 2 invoices
+Account D -> 3 invoices
+
+Learned count distribution:
+P(1 child) = 0.25
+P(2 child) = 0.25
+P(3 child) = 0.50</pre>
+          </div>
+        </div>
+        <div class="step">
+          <strong>3. Sample child counts for synthetic parents</strong>
+          For each synthetic parent row, the controller samples how many synthetic children it should receive.
+        </div>
+        <div class="step">
+          <strong>4. Align counts to the target total</strong>
+          After sampling, the controller rescales counts so the total number of child rows exactly matches the real table size.
+          This is done by proportional scaling plus remainder redistribution.
+        </div>
+        <div class="step">
+          <strong>5. Assign synthetic foreign keys</strong>
+          Once child counts are decided, the controller fills each child foreign key column with values from the synthetic parent table.
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Deterministic repair layer: exact rules used</h2>
+      <p>
+        This part is not generic. The code applies a fixed sequence of repair rules.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Repair rule</th>
+            <th>What it checks</th>
+            <th>What it does</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Foreign-key stitching</strong></td>
+            <td>Checks whether the current table is a child table with FK columns.</td>
+            <td>Replaces the FK column with sampled values from the already-generated parent table; preserves original null positions.</td>
+          </tr>
+          <tr>
+            <td><strong>Allowed-value enforcement</strong></td>
+            <td>Checks whether a column has an explicit allowed-values list in the policy.</td>
+            <td>If a synthetic non-null value falls outside that approved set, it is replaced by a randomly sampled allowed value.</td>
+          </tr>
+          <tr>
+            <td><strong>Temporal repair</strong></td>
+            <td>Checks whether configured “earlier column” and “later column” pairs violate ordering.</td>
+            <td>If earlier &gt; later, it swaps them into min/max order so the earlier date becomes the smaller one and the later date becomes the larger one.</td>
+          </tr>
+          <tr>
+            <td><strong>Entity uniqueness repair</strong></td>
+            <td>Checks identifier-style columns in entity tables, excluding FK columns.</td>
+            <td>If duplicates exist, it rewrites those identifiers into unique sequences: numeric IDs become 1..N, string IDs become `COLUMN_000001` style values.</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="note">
+        <strong style="color:#0f172a;">Order of repair in code:</strong>
+        FK stitching → allowed-value repair → temporal repair → entity-uniqueness repair.
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Edge-case replay: exact rule behavior</h2>
+      <p>
+        The current RB pipeline does edge cases after baseline generation. It selects a percentage of rows
+        and mutates them according to rule flags.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Flag</th>
+            <th>Exact behavior</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>null</code> / <code>missing</code></td><td>Set the selected value to <code>None</code>.</td></tr>
+          <tr><td><code>zero</code></td><td>Set numeric value to 0, or string value to "0".</td></tr>
+          <tr><td><code>negative</code></td><td>Force numeric value to a negative version of itself, or to -1 if empty.</td></tr>
+          <tr><td><code>extreme</code> / <code>boundary</code></td><td>Push numeric value above the observed maximum, typically <code>max * 1.5</code>.</td></tr>
+          <tr><td><code>min</code></td><td>Push numeric value toward the lower bound, typically <code>min * 0.5</code>.</td></tr>
+          <tr><td><code>duplicate</code></td><td>Replace the value with the mode, forcing a repeated common value.</td></tr>
+          <tr><td><code>future</code></td><td>For date-like columns, set to a far-future date such as <code>2099-12-31</code>.</td></tr>
+          <tr><td><code>past</code></td><td>For date-like columns, set to a far-past date such as <code>1900-01-01</code>.</td></tr>
+          <tr><td><code>special character</code></td><td>Inject symbol noise such as <code>!@#$%</code> into a string field.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>Detailed visual with reasons at each stage</h2>
+      <div class="mermaid">
+flowchart TD
+    A["Input: real multi-table source data"] --> B["Understand the schema and links"]
+    B --> C["Decide the generation order"]
+    C --> D["Learn what each table usually looks like"]
+    D --> E["Create synthetic parent rows"]
+    E --> F["Create synthetic child rows linked to those parents"]
+    F --> G["Repair anything that should not stay broken"]
+    G --> H["Replay rare but important edge cases"]
+    H --> I["Check the final quality and structure"]
+    I --> J["Output: synthetic database ready for testing"]
+
+    B --- B1["Why: the system must know which tables depend on others"]
+    C --- C1["Why: parents must exist before children can point to them"]
+    D --- D1["Why: synthetic rows should look realistic, not random"]
+    F --- F1["Why: joins must still work after generation"]
+    G --- G1["Why: cleanup makes the output safe to use"]
+    H --- H1["Why: testing needs difficult cases, not only normal ones"]
+    I --- I1["Why: output must be checked before delivery"]
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Mermaid code</h2>
+      <p>This is the same explanatory flow as raw Mermaid code.</p>
+      <pre class="code">flowchart TD
+    A["Input: real multi-table source data"] --&gt; B["Understand the schema and links"]
+    B --&gt; C["Decide the generation order"]
+    C --&gt; D["Learn what each table usually looks like"]
+    D --&gt; E["Create synthetic parent rows"]
+    E --&gt; F["Create synthetic child rows linked to those parents"]
+    F --&gt; G["Repair anything that should not stay broken"]
+    G --&gt; H["Replay rare but important edge cases"]
+    H --&gt; I["Check the final quality and structure"]
+    I --&gt; J["Output: synthetic database ready for testing"]
+
+    B --- B1["Why: the system must know which tables depend on others"]
+    C --- C1["Why: parents must exist before children can point to them"]
+    D --- D1["Why: synthetic rows should look realistic, not random"]
+    F --- F1["Why: joins must still work after generation"]
+    G --- G1["Why: cleanup makes the output safe to use"]
+    H --- H1["Why: testing needs difficult cases, not only normal ones"]
+    I --- I1["Why: output must be checked before delivery"]</pre>
+    </section>
+
+    <section class="card">
+      <h2>One-sentence way to explain it in a demo</h2>
+      <div class="note">
+        <strong style="color:#0f172a;">
+          Relational Bayesian first understands how the source database is connected, then learns how each table behaves,
+          then creates new synthetic rows in the right parent-child order, then repairs and enriches the result with edge cases,
+          and finally validates the output before delivering it.
+        </strong>
+      </div>
+      <p class="footer">
+        File location: <code>D:\GAN-SYNTHETIC-DATA-RB\docs\relational_bayesian_detailed_walkthrough.html</code>
+      </p>
+    </section>
+  </div>
+</body>
+</html>

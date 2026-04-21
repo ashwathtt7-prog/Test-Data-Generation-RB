@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Brain, ChevronDown, ChevronRight, Filter, X } from 'lucide-react';
 
-const API_BASE = "http://localhost:8001/api";
+const API_BASE = "http://localhost:8002/api";
 
 const PII_COLORS = {
   none: 'bg-slate-100 text-slate-600 border-slate-200',
@@ -59,9 +59,9 @@ const ReasoningPanel = ({ onClose, embedded = false, runId = null }) => {
             <Brain size={20} />
           </div>
           <div>
-            <h2 className="text-xl font-semibold text-slate-900">LLM Reasoning & Classification</h2>
+            <h2 className="text-xl font-semibold text-slate-900">Local Semantic Policies</h2>
             <p className="text-sm text-slate-500">
-              {policies.length} columns analyzed | {piiCount} PII detected
+              {policies.length} columns profiled | {piiCount} sensitive columns detected
             </p>
           </div>
         </div>
@@ -128,7 +128,7 @@ const ReasoningPanel = ({ onClose, embedded = false, runId = null }) => {
                     <div className="px-10 pb-4 space-y-3 border-t border-slate-200">
                       {p.sensitivity_reason && (
                         <div className="mt-3">
-                          <p className="text-xs text-slate-500 mb-1 font-semibold">Reasoning</p>
+                          <p className="text-xs text-slate-500 mb-1 font-semibold">Policy rationale</p>
                           <p className="text-sm text-slate-700 bg-slate-50 p-3 rounded-lg">{p.sensitivity_reason}</p>
                         </div>
                       )}
